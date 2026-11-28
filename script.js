@@ -248,6 +248,13 @@ function isIosDevice() {
 
 const APK_RELEASE_URL = 'https://github.com/Kidus-yahun/past-exam-library/releases/latest/download/PastExamLibrary.apk';
 
+function getAppShareOrigin() {
+    if (typeof window !== 'undefined' && window.location && typeof window.location.origin === 'string' && window.location.origin.startsWith('http')) {
+        return window.location.origin;
+    }
+    return 'https://catholic-past-exam-library.past-exam-library.workers.dev';
+}
+
 function openDownloadApkModal() {
     openAppInstallModal(isIosDevice() ? 'ios' : 'android');
 }
@@ -1922,7 +1929,7 @@ function switchStreakModalTab(tab) {
         const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
         const todayIdx = (new Date().getDay() + 6) % 7; // 0 = Mon ... 6 = Sun
         const telegramShareText = encodeURIComponent(`I'm on a ${streak.count}-day study streak on Past Exam Library! 🔥 Studying past papers and preparing for finals:`);
-        const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent('https://past-exam-library.vercel.app')}&text=${telegramShareText}`;
+        const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(getAppShareOrigin())}&text=${telegramShareText}`;
 
         container.innerHTML = `
             <!-- Duolingo Animated Flame Hero Stage -->
@@ -2078,7 +2085,7 @@ function switchStreakModalTab(tab) {
 
 function nudgeSharedStreak(partnerName, streakCount) {
     const text = encodeURIComponent(`Hey ${partnerName}! 🔥 Our ${streakCount}-day shared study streak on Past Exam Library is active! Don't let our streak break today:`);
-    const tgUrl = `https://t.me/share/url?url=${encodeURIComponent('https://past-exam-library.vercel.app')}&text=${text}`;
+    const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(getAppShareOrigin())}&text=${text}`;
     window.open(tgUrl, '_blank');
     showToast(`Nudge sent to ${partnerName}! 🔔`, 'success');
 }
@@ -3853,7 +3860,7 @@ function shareStudentCard() {
         prefs.stream = 'Natural Science';
     } catch(e) {}
 
-    const text = `🎓 BLESSED G/MICHAEL CATHOLIC SECONDARY SCHOOL\nSTUDENT IDENTITY CARD\n━━━━━━━━━━━━━━━━━━━━\n👤 Student: ${displayName} (@${user.username})\n🎭 Persona: ${av.badge} ${av.name} (${av.title})\n📚 Focus: ${prefs.grade} • ${prefs.stream}\n🔥 Streak: ${streak.count} Days Active\n━━━━━━━━━━━━━━━━━━━━\nPractice past exams & download PDFs:\nhttps://past-exam-library.vercel.app`;
+    const text = `🎓 BLESSED G/MICHAEL CATHOLIC SECONDARY SCHOOL\nSTUDENT IDENTITY CARD\n━━━━━━━━━━━━━━━━━━━━\n👤 Student: ${displayName} (@${user.username})\n🎭 Persona: ${av.badge} ${av.name} (${av.title})\n📚 Focus: ${prefs.grade} • ${prefs.stream}\n🔥 Streak: ${streak.count} Days Active\n━━━━━━━━━━━━━━━━━━━━\nPractice past exams & download PDFs:\n${getAppShareOrigin()}`;
 
     navigator.clipboard.writeText(text).then(() => {
         playDeskChime('fanfare');
@@ -7557,7 +7564,7 @@ function copyAllAnswerKeys() {
     });
 
     lines.push(`----------------------------------------`);
-    lines.push(`https://past-exam-library.vercel.app`);
+    lines.push(getAppShareOrigin());
 
     const textToCopy = lines.join('\n');
     navigator.clipboard.writeText(textToCopy).then(() => {

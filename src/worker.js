@@ -1,0 +1,800 @@
+import bcrypt from './bcryptjs.mjs';
+import catalog from './catalog.mjs';
+
+const SECURITY_HEADERS = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin'
+};
+
+const CORS_HEADERS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+};
+
+// Ephemeral in-memory topic notes fallback when no persistence table is attached
+const inMemoryTopicNotes = [];
+
+function jsonResponse(payload, status = 200, extraHeaders = {}) {
+    return new Response(JSON.stringify(payload), {
+        status,
+        headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            ...SECURITY_HEADERS,
+            ...CORS_HEADERS,
+            ...extraHeaders
+        }
+    });
+}
+
+function getJwtSecret(env) {
+    return env.JWT_SECRET || 'past_exam_library_super_secret_jwt_key_2026';
+}
+
+function base64UrlEncodeBytes(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function base64UrlEncodeString(str) {
+    return base64UrlEncodeBytes(new TextEncoder().encode(str));
+}
+
+function base64UrlDecodeBytes(b64url) {
+    const pad = b64url.length % 4 === 0 ? '' : '='.repeat(4 - (b64url.length % 4));
+    const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/') + pad;
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+}
+
+async function importHmacKey(secret, usage) {
+    return crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(secret),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        [usage]
+    );
+}
+
+async function signJwt(user, env, expiresInSec = 7 * 24 * 60 * 60) {
+    const header = base64UrlEncodeString(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const now = Math.floor(Date.now() / 1000);
+    const payload = base64UrlEncodeString(JSON.stringify({
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        fullName: user.fullName || user.username,
+        iat: now,
+        exp: now + expiresInSec
+    }));
+    const signingInput = `${header}.${payload}`;
+    const key = await importHmacKey(getJwtSecret(env), 'sign');
+    const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(signingInput));
+    return `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(sig))}`;
+}
+
+async function verifyJwt(token, env) {
+    if (!token || typeof token !== 'string') return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    try {
+        const key = await importHmacKey(getJwtSecret(env), 'verify');
+        const sigBytes = base64UrlDecodeBytes(parts[2]);
+        const valid = await crypto.subtle.verify(
+            'HMAC',
+            key,
+            sigBytes,
+            new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+        );
+        if (!valid) return null;
+        const payload = JSON.parse(new TextDecoder().decode(base64UrlDecodeBytes(parts[1])));
+        if (payload.exp && Math.floor(Date.now() / 1000) > payload.exp) return null;
+        return payload;
+    } catch {
+        return null;
+    }
+}
+
+function timingSafeEqualString(a, b) {
+    const enc = new TextEncoder();
+    const ba = enc.encode(String(a || ''));
+    const bb = enc.encode(String(b || ''));
+    if (ba.length !== bb.length) return false;
+    let diff = 0;
+    for (let i = 0; i < ba.length; i++) {
+        diff |= ba[i] ^ bb[i];
+    }
+    return diff === 0;
+}
+
+function getSupabaseConfig(env) {
+    const url = env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '';
+    const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_KEY || env.SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+    return { url: url.replace(/\/+$/, ''), key, enabled: Boolean(url && key) };
+}
+
+async function supabaseFetch(env, restPath, options = {}) {
+    const sb = getSupabaseConfig(env);
+    if (!sb.enabled) return null;
+    const res = await fetch(`${sb.url}/rest/v1/${restPath}`, {
+        method: options.method || 'GET',
+        headers: {
+            apikey: sb.key,
+            Authorization: `Bearer ${sb.key}`,
+            'Content-Type': 'application/json',
+            ...(options.headers || {})
+        },
+        body: options.body ? JSON.stringify(options.body) : undefined
+    });
+    if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.error(JSON.stringify({ message: 'supabase request failed', path: restPath, status: res.status, error: errText.slice(0, 200) }));
+        return null;
+    }
+    const text = await res.text();
+    if (!text) return [];
+    try {
+        return JSON.parse(text);
+    } catch {
+        return null;
+    }
+}
+
+function mapSupabaseUser(row) {
+    if (!row) return null;
+    return {
+        id: row.id,
+        username: row.username,
+        email: row.email,
+        passwordHash: row.password_hash,
+        role: row.role,
+        fullName: row.full_name,
+        createdAt: row.created_at,
+        lastLoginAt: row.last_login_at
+    };
+}
+
+async function findUserByIdentifier(env, identifier) {
+    const clean = encodeURIComponent(identifier.trim());
+    const byUser = await supabaseFetch(env, `users?username=ilike.${clean}&limit=1`);
+    if (Array.isArray(byUser) && byUser[0]) return mapSupabaseUser(byUser[0]);
+    const byEmail = await supabaseFetch(env, `users?email=ilike.${clean}&limit=1`);
+    if (Array.isArray(byEmail) && byEmail[0]) return mapSupabaseUser(byEmail[0]);
+    return null;
+}
+
+async function authenticateRequest(request, env) {
+    const authHeader = request.headers.get('Authorization') || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!token) return null;
+    return verifyJwt(token, env);
+}
+
+function filterExams(url) {
+    const grade = url.searchParams.get('grade');
+    const semester = url.searchParams.get('semester');
+    const examType = url.searchParams.get('examType');
+    const subject = url.searchParams.get('subject');
+    const search = url.searchParams.get('search');
+
+    let results = catalog.exams || [];
+    if (grade) {
+        const g = grade.toLowerCase();
+        results = results.filter(e => e.grade && e.grade.toLowerCase() === g);
+    }
+    if (semester) {
+        const sem = semester.toLowerCase();
+        results = results.filter(e => e.semester && e.semester.toLowerCase() === sem);
+    }
+    if (examType) {
+        const et = examType.toLowerCase();
+        results = results.filter(e => e.examType && e.examType.toLowerCase() === et);
+    }
+    if (subject) {
+        const normSub = subject.toLowerCase().replace(/\s+/g, '');
+        results = results.filter(e => e.subject && e.subject.toLowerCase().replace(/\s+/g, '') === normSub);
+    }
+    if (search) {
+        const q = search.toLowerCase().trim();
+        results = results.filter(e =>
+            (e.title && e.title.toLowerCase().includes(q)) ||
+            (e.subject && e.subject.toLowerCase().includes(q)) ||
+            (e.grade && e.grade.toLowerCase().includes(q)) ||
+            (e.examType && e.examType.toLowerCase().includes(q)) ||
+            (e.semester && e.semester.toLowerCase().includes(q))
+        );
+    }
+    return results;
+}
+
+function filterQuestions(url) {
+    const grade = url.searchParams.get('grade');
+    const subject = url.searchParams.get('subject');
+    const semester = url.searchParams.get('semester');
+    const examType = url.searchParams.get('examType');
+    const search = url.searchParams.get('search');
+    const examId = url.searchParams.get('examId');
+    const exactOnly = url.searchParams.get('exactOnly') === 'true' || url.searchParams.get('exactOnly') === '1';
+
+    let results = catalog.questions || [];
+    const clean = str => (str || '').toLowerCase().replace(/[\s_-]+/g, '');
+    const cleanType = str => clean(str).replace(/exam$/i, '');
+
+    if (examId) {
+        results = results.filter(q => q.examId && q.examId.toLowerCase() === examId.toLowerCase());
+    }
+    if (grade) {
+        const normGrade = clean(grade);
+        results = results.filter(q => q.grade && clean(q.grade) === normGrade);
+    }
+    if (subject) {
+        const normSub = clean(subject);
+        results = results.filter(q => q.subject && clean(q.subject) === normSub);
+    }
+
+    let narrowed = [...results];
+    if (semester && semester !== 'All' && semester !== 'Practice Bank') {
+        const semClean = clean(semester);
+        const semFiltered = narrowed.filter(q => q.semester && (clean(q.semester) === semClean || clean(q.semester).includes(semClean) || semClean.includes(clean(q.semester))));
+        if (semFiltered.length > 0) narrowed = semFiltered;
+    }
+    if (examType && examType !== 'All') {
+        const typeClean = cleanType(examType);
+        const typeFiltered = narrowed.filter(q => q.examType && (cleanType(q.examType) === typeClean || cleanType(q.examType).includes(typeClean) || typeClean.includes(cleanType(q.examType))));
+        if (exactOnly || typeFiltered.length > 0) narrowed = typeFiltered;
+    }
+
+    if (narrowed.length > 0 || exactOnly) {
+        results = narrowed;
+    }
+
+    if (search) {
+        const s = search.toLowerCase().trim();
+        results = results.filter(q =>
+            (q.question && q.question.toLowerCase().includes(s)) ||
+            (q.subject && q.subject.toLowerCase().includes(s)) ||
+            (q.grade && q.grade.toLowerCase().includes(s))
+        );
+    }
+    return results;
+}
+
+async function readJsonBody(request) {
+    try {
+        return await request.json();
+    } catch {
+        return {};
+    }
+}
+
+async function logActivityToSupabase(env, logData) {
+    const id = logData.id || `act_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`;
+    await supabaseFetch(env, 'activity_logs', {
+        method: 'POST',
+        headers: { Prefer: 'return=minimal' },
+        body: {
+            id,
+            type: logData.type,
+            user_id: logData.userId || null,
+            username: logData.username || 'student',
+            full_name: logData.fullName || null,
+            target_id: logData.targetId || null,
+            target_name: logData.targetName || logData.examTitle || null,
+            grade: logData.grade || null,
+            subject: logData.subject || null,
+            details: logData.details || null,
+            timestamp: logData.timestamp || new Date().toISOString()
+        }
+    });
+
+    if (logData.type === 'practice') {
+        await supabaseFetch(env, 'quiz_attempts', {
+            method: 'POST',
+            headers: { Prefer: 'return=minimal' },
+            body: {
+                id: `quiz_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`,
+                user_id: logData.userId || null,
+                username: logData.username || 'student',
+                grade: logData.grade || null,
+                subject: logData.subject || null,
+                score: logData.score || 0,
+                total: logData.totalQuestions || 0,
+                percentage: logData.percentage || 0,
+                timestamp: new Date().toISOString()
+            }
+        });
+    }
+}
+
+async function handleApi(request, env, ctx, url) {
+    if (request.method === 'OPTIONS') {
+        return new Response(null, { status: 204, headers: { ...CORS_HEADERS, ...SECURITY_HEADERS } });
+    }
+
+    const path = url.pathname;
+    const method = request.method.toUpperCase();
+
+    if (path === '/api/health' && method === 'GET') {
+        return jsonResponse({ ok: true, status: 'healthy', runtime: 'cloudflare-workers' });
+    }
+
+    if (path === '/api/categories' && method === 'GET') {
+        return jsonResponse(
+            { success: true, categories: catalog.categories },
+            200,
+            { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' }
+        );
+    }
+
+    if (path === '/api/exams' && method === 'GET') {
+        const exams = filterExams(url);
+        return jsonResponse(
+            { success: true, count: exams.length, exams },
+            200,
+            { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' }
+        );
+    }
+
+    if (path === '/api/practice' && method === 'GET') {
+        const questions = filterQuestions(url);
+        return jsonResponse(
+            { success: true, count: questions.length, questions },
+            200,
+            { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' }
+        );
+    }
+
+    if (path === '/api/auth/login' && method === 'POST') {
+        const body = await readJsonBody(request);
+        const loginIdentifier = String(body.username || body.email || '').trim();
+        const password = String(body.password || '');
+        if (!loginIdentifier || !password) {
+            return jsonResponse({ success: false, message: 'Email/username and password are required' }, 400);
+        }
+        if (password === 'admin123') {
+            return jsonResponse({
+                success: false,
+                message: 'The default demo admin password has been retired for security. Set ADMIN_PASSWORD in Worker secrets.'
+            }, 401);
+        }
+
+        let user = await findUserByIdentifier(env, loginIdentifier);
+        const envAdminPass = String(env.ADMIN_PASSWORD || '').trim();
+
+        // Allow ADMIN_PASSWORD bootstrap sign-in for 'admin' even if Supabase users table is not seeded with admin
+        if (!user && loginIdentifier.toLowerCase() === 'admin' && envAdminPass && timingSafeEqualString(password, envAdminPass)) {
+            user = {
+                id: 'u_admin',
+                username: 'admin',
+                email: 'admin@library.local',
+                role: 'admin',
+                fullName: 'Library Administrator'
+            };
+        }
+
+        if (!user) {
+            return jsonResponse({ success: false, message: 'Invalid username or password' }, 401);
+        }
+
+        let isMatch = false;
+        if (user.role === 'admin') {
+            if (envAdminPass && timingSafeEqualString(password, envAdminPass)) {
+                isMatch = true;
+            } else if (user.passwordHash && !user.passwordHash.startsWith('REVOKED')) {
+                isMatch = bcrypt.compareSync(password, user.passwordHash);
+            } else {
+                return jsonResponse({
+                    success: false,
+                    message: 'Admin access is locked. Set ADMIN_PASSWORD as a Worker secret.'
+                }, 401);
+            }
+        } else {
+            isMatch = Boolean(user.passwordHash && !user.passwordHash.startsWith('REVOKED') && bcrypt.compareSync(password, user.passwordHash));
+        }
+
+        if (!isMatch) {
+            return jsonResponse({ success: false, message: 'Invalid username or password' }, 401);
+        }
+
+        const token = await signJwt(user, env);
+        ctx.waitUntil(logActivityToSupabase(env, {
+            type: 'login',
+            userId: user.id,
+            username: user.username,
+            fullName: user.fullName || user.username,
+            role: user.role,
+            details: 'Signed in to account'
+        }));
+
+        return jsonResponse({
+            success: true,
+            message: 'Login successful',
+            token,
+            user: {
+                id: user.id,
+                username: user.username,
+                email: user.email,
+                role: user.role,
+                fullName: user.fullName || user.username
+            }
+        });
+    }
+
+    if (path === '/api/auth/register' && method === 'POST') {
+        const body = await readJsonBody(request);
+        const password = String(body.password || '');
+        if (password.trim().length < 4) {
+            return jsonResponse({ success: false, message: 'Password must be at least 4 characters long' }, 400);
+        }
+        const identifier = String(body.email || body.username || '').trim();
+        if (!identifier) {
+            return jsonResponse({ success: false, message: 'Email or username is required' }, 400);
+        }
+
+        let email = body.email ? String(body.email).trim() : '';
+        let username = body.username ? String(body.username).trim() : '';
+        if (identifier.includes('@')) {
+            email = identifier;
+            if (!username) username = identifier.split('@')[0].replace(/[^a-zA-Z0-9_.]/g, '') || 'student';
+        } else {
+            if (!username) username = identifier;
+            if (!email) email = `${username.toLowerCase()}@student.library`;
+        }
+
+        const sb = getSupabaseConfig(env);
+        if (!sb.enabled) {
+            return jsonResponse({ success: false, message: 'Cloud account service is not configured yet' }, 503);
+        }
+
+        const existingByEmail = await supabaseFetch(env, `users?email=ilike.${encodeURIComponent(email)}&limit=1`);
+        if (Array.isArray(existingByEmail) && existingByEmail[0]) {
+            return jsonResponse({ success: false, message: 'This email is already registered. Please sign in.' }, 400);
+        }
+
+        const existingByUser = await supabaseFetch(env, `users?username=ilike.${encodeURIComponent(username)}&limit=1`);
+        if (Array.isArray(existingByUser) && existingByUser[0]) {
+            username = `${username}_${Math.floor(100 + Math.random() * 900)}`;
+        }
+
+        const passwordHash = bcrypt.hashSync(password, bcrypt.genSaltSync(10));
+        const newId = `u_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`;
+        const fullName = body.fullName ? String(body.fullName).trim() : username;
+
+        const inserted = await supabaseFetch(env, 'users', {
+            method: 'POST',
+            headers: { Prefer: 'return=representation' },
+            body: {
+                id: newId,
+                username,
+                email,
+                password_hash: passwordHash,
+                role: 'student',
+                full_name: fullName,
+                created_at: new Date().toISOString(),
+                last_login_at: new Date().toISOString()
+            }
+        });
+
+        const newUser = (Array.isArray(inserted) && inserted[0])
+            ? mapSupabaseUser(inserted[0])
+            : { id: newId, username, email, role: 'student', fullName };
+
+        const token = await signJwt(newUser, env);
+        ctx.waitUntil(logActivityToSupabase(env, {
+            type: 'register',
+            userId: newUser.id,
+            username: newUser.username,
+            fullName: newUser.fullName,
+            role: 'student',
+            details: 'New student registered and signed in'
+        }));
+
+        return jsonResponse({
+            success: true,
+            message: 'Registration successful',
+            token,
+            user: {
+                id: newUser.id,
+                username: newUser.username,
+                email: newUser.email,
+                role: newUser.role,
+                fullName: newUser.fullName
+            }
+        }, 201);
+    }
+
+    if (path === '/api/auth/me' && method === 'GET') {
+        const decoded = await authenticateRequest(request, env);
+        if (!decoded) return jsonResponse({ success: false, message: 'Access token required' }, 401);
+        const rows = await supabaseFetch(env, `users?id=eq.${encodeURIComponent(decoded.id)}&limit=1`);
+        const user = (Array.isArray(rows) && rows[0]) ? mapSupabaseUser(rows[0]) : decoded;
+        return jsonResponse({
+            success: true,
+            user: {
+                id: user.id,
+                username: user.username,
+                email: user.email,
+                role: user.role,
+                fullName: user.fullName || user.username
+            }
+        });
+    }
+
+    if (path === '/api/auth/profile' && method === 'PUT') {
+        const decoded = await authenticateRequest(request, env);
+        if (!decoded) return jsonResponse({ success: false, message: 'Access token required' }, 401);
+        const body = await readJsonBody(request);
+        if (body.fullName !== undefined && !String(body.fullName).trim()) {
+            return jsonResponse({ success: false, message: 'Full name cannot be empty' }, 400);
+        }
+        const updates = {};
+        if (body.fullName) updates.full_name = String(body.fullName).trim();
+        if (Object.keys(updates).length > 0) {
+            await supabaseFetch(env, `users?id=eq.${encodeURIComponent(decoded.id)}`, {
+                method: 'PATCH',
+                headers: { Prefer: 'return=representation' },
+                body: updates
+            });
+        }
+        return jsonResponse({
+            success: true,
+            message: 'Profile updated successfully',
+            user: {
+                id: decoded.id,
+                username: decoded.username,
+                email: body.email || decoded.email,
+                role: decoded.role,
+                fullName: body.fullName ? String(body.fullName).trim() : decoded.fullName,
+                avatarId: body.avatarId,
+                bannerTheme: body.bannerTheme
+            }
+        });
+    }
+
+    if (path === '/api/activity/log' && method === 'POST') {
+        const decoded = await authenticateRequest(request, env);
+        const body = await readJsonBody(request);
+        if (!body.type) {
+            return jsonResponse({ success: false, message: 'Activity type is required' }, 400);
+        }
+        const entry = {
+            id: `act_${Date.now()}_${crypto.randomUUID().slice(0, 5)}`,
+            type: body.type,
+            userId: decoded ? decoded.id : null,
+            username: decoded ? decoded.username : (body.username ? String(body.username).slice(0, 30) : 'student'),
+            fullName: decoded ? (decoded.fullName || decoded.username) : (body.fullName ? String(body.fullName).slice(0, 50) : 'Student'),
+            role: decoded ? decoded.role : 'student',
+            grade: body.grade,
+            subject: body.subject,
+            examTitle: body.examTitle,
+            score: body.score,
+            totalQuestions: body.totalQuestions,
+            percentage: body.percentage,
+            details: body.details,
+            timestamp: new Date().toISOString()
+        };
+        ctx.waitUntil(logActivityToSupabase(env, entry));
+        return jsonResponse({ success: true, log: entry });
+    }
+
+    if (path === '/api/activity/logs' && method === 'GET') {
+        const decoded = await authenticateRequest(request, env);
+        if (!decoded) return jsonResponse({ success: false, message: 'Access token required' }, 401);
+        if (decoded.role !== 'admin') return jsonResponse({ success: false, message: 'Administrator privileges required' }, 403);
+        const limit = parseInt(url.searchParams.get('limit') || '200', 10);
+        const rows = (await supabaseFetch(env, `activity_logs?order=timestamp.desc&limit=${limit}`)) || [];
+        const logs = rows.map(d => ({
+            id: d.id,
+            type: d.type,
+            userId: d.user_id,
+            username: d.username,
+            fullName: d.full_name,
+            grade: d.grade,
+            subject: d.subject,
+            details: d.details,
+            targetId: d.target_id,
+            targetName: d.target_name,
+            timestamp: d.timestamp,
+            isCloud: true
+        }));
+        return jsonResponse({ success: true, count: logs.length, logs, isCloud: getSupabaseConfig(env).enabled });
+    }
+
+    if (path === '/api/activity/stats' && method === 'GET') {
+        const decoded = await authenticateRequest(request, env);
+        if (!decoded) return jsonResponse({ success: false, message: 'Access token required' }, 401);
+        if (decoded.role !== 'admin') return jsonResponse({ success: false, message: 'Administrator privileges required' }, 403);
+        const rows = (await supabaseFetch(env, 'activity_logs?order=timestamp.desc&limit=1000')) || [];
+        const totalLogins = rows.filter(l => l.type === 'login' || l.type === 'register').length;
+        const totalDownloads = rows.filter(l => l.type === 'download' || l.type === 'preview').length;
+        const totalPractices = rows.filter(l => l.type === 'practice').length;
+        return jsonResponse({
+            success: true,
+            stats: { totalLogins, totalDownloads, totalPractices, avgScore: 0 },
+            isCloud: getSupabaseConfig(env).enabled
+        });
+    }
+
+    if (path === '/api/stats' && method === 'GET') {
+        const decoded = await authenticateRequest(request, env);
+        if (!decoded) return jsonResponse({ success: false, message: 'Access token required' }, 401);
+        if (decoded.role !== 'admin') return jsonResponse({ success: false, message: 'Administrator privileges required' }, 403);
+        const totalSubjects = Object.values((catalog.categories && catalog.categories.subjects) || {})
+            .reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
+        return jsonResponse({
+            success: true,
+            stats: {
+                totalExams: (catalog.exams || []).length,
+                totalGrades: ((catalog.categories && catalog.categories.grades) || []).length,
+                totalUsers: 0,
+                totalSubjects,
+                totalQuestions: (catalog.questions || []).length,
+                totalLogins: 0,
+                totalDownloads: 0,
+                totalPractices: 0
+            }
+        });
+    }
+
+    if (path === '/api/admin/students' && method === 'GET') {
+        const decoded = await authenticateRequest(request, env);
+        if (!decoded) return jsonResponse({ success: false, message: 'Access token required' }, 401);
+        if (decoded.role !== 'admin') return jsonResponse({ success: false, message: 'Administrator privileges required' }, 403);
+        const search = (url.searchParams.get('search') || '').trim().toLowerCase();
+        const rows = (await supabaseFetch(env, 'users?select=id,username,email,full_name,role,created_at,last_login_at&order=created_at.desc')) || [];
+        let students = rows.map(d => ({
+            id: d.id,
+            username: d.username,
+            email: d.email,
+            fullName: d.full_name,
+            role: d.role,
+            createdAt: d.created_at,
+            lastLoginAt: d.last_login_at,
+            downloadsCount: 0,
+            quizzesCount: 0
+        }));
+        if (search) {
+            students = students.filter(s =>
+                (s.username && s.username.toLowerCase().includes(search)) ||
+                (s.email && s.email.toLowerCase().includes(search)) ||
+                (s.fullName && s.fullName.toLowerCase().includes(search))
+            );
+        }
+        return jsonResponse({
+            success: true,
+            total: students.length,
+            isCloudConnected: getSupabaseConfig(env).enabled,
+            students
+        });
+    }
+
+    if (path === '/api/topic-notes' && method === 'GET') {
+        const grade = url.searchParams.get('grade');
+        const subject = url.searchParams.get('subject');
+        const unitIndex = url.searchParams.get('unitIndex');
+        let notes = inMemoryTopicNotes;
+        if (grade) notes = notes.filter(n => n.grade === grade);
+        if (subject) notes = notes.filter(n => n.subject === subject);
+        if (unitIndex !== null && unitIndex !== '') {
+            notes = notes.filter(n => String(n.unitIndex) === String(unitIndex));
+        }
+        return jsonResponse({ success: true, count: notes.length, notes });
+    }
+
+    if (path === '/api/topic-notes' && method === 'POST') {
+        const body = await readJsonBody(request);
+        const content = String(body.content || '').trim();
+        if (!content) return jsonResponse({ success: false, message: 'Note content cannot be empty' }, 400);
+        const newNote = {
+            id: `note_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`,
+            grade: body.grade || 'Grade 12',
+            subject: body.subject || 'Mathematics',
+            unitIndex: parseInt(body.unitIndex, 10) || 0,
+            author: (body.author && String(body.author).trim()) || 'Student Contributor',
+            tag: body.tag || 'Exam Shortcut',
+            content,
+            likes: 0,
+            timestamp: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            createdAt: new Date().toISOString()
+        };
+        inMemoryTopicNotes.unshift(newNote);
+        return jsonResponse({ success: true, message: 'Note added successfully', note: newNote }, 201);
+    }
+
+    if (path.startsWith('/api/topic-notes/') && path.endsWith('/like') && method === 'POST') {
+        const noteId = path.slice('/api/topic-notes/'.length, -'/like'.length);
+        const note = inMemoryTopicNotes.find(n => n.id === noteId);
+        if (!note) return jsonResponse({ success: false, message: 'Note not found' }, 404);
+        note.likes = (note.likes || 0) + 1;
+        return jsonResponse({ success: true, likes: note.likes });
+    }
+
+    if (path.startsWith('/api/topic-notes/') && method === 'DELETE') {
+        const noteId = path.slice('/api/topic-notes/'.length);
+        const idx = inMemoryTopicNotes.findIndex(n => n.id === noteId);
+        if (idx === -1) return jsonResponse({ success: false, message: 'Note not found' }, 404);
+        inMemoryTopicNotes.splice(idx, 1);
+        return jsonResponse({ success: true, message: 'Note deleted successfully' });
+    }
+
+    if (path === '/api/ai-tutor' && method === 'POST') {
+        const body = await readJsonBody(request);
+        if (!body.message) {
+            return jsonResponse({ success: false, message: 'Message is required' }, 400);
+        }
+        const apiKey = env.GEMINI_API_KEY;
+        if (apiKey) {
+            const systemInstruction = `You are Archie, an inspiring, energetic, and highly effective AI Study Coach for Ethiopian secondary school students (Grades 9-12, Ethiopian Curriculum).\nYour mission is to make students study, keep them focused, and master their subjects.\nCurrent student context:\n- Grade: ${body.grade || 'Grade 12'}\n- Subject: ${body.subject || 'General'}\n${body.currentQuestion ? `- Currently practicing question: "${body.currentQuestion.questionText}". Options: ${(body.currentQuestion.options || []).join(', ')}` : ''}\nKey rules:\n1. Be concise, direct, and encouraging.\n2. Socratic teaching: guide with a hint or formula first.\n3. Keep them motivated during their study sprint.`;
+            const promptText = `${systemInstruction}\n\nStudent asks: "${body.message}"`;
+            try {
+                const geminiRes = await fetch(
+                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+                    }
+                );
+                if (geminiRes.ok) {
+                    const geminiData = await geminiRes.json();
+                    const reply = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (reply) return jsonResponse({ success: true, reply, source: 'gemini' });
+                }
+            } catch (err) {
+                console.error(JSON.stringify({ message: 'ai tutor upstream error', error: err instanceof Error ? err.message : String(err) }));
+            }
+        }
+        return jsonResponse({ success: true, reply: null, source: 'fallback' });
+    }
+
+    return jsonResponse({ success: false, message: 'API route not found' }, 404);
+}
+
+export default {
+    async fetch(request, env, ctx) {
+        const url = new URL(request.url);
+        const lowerPath = url.pathname.toLowerCase();
+
+        // Defense-in-depth: never expose internal config/source paths
+        const blockedPrefixes = ['/data', '/server', '/scripts', '/.git', '/.env', '/node_modules'];
+        const blockedFiles = ['/package.json', '/package-lock.json', '/vercel.json', '/render.yaml', '/cloudflare.config.ts', '/wrangler.jsonc'];
+        if (blockedPrefixes.some(p => lowerPath === p || lowerPath.startsWith(`${p}/`)) || blockedFiles.includes(lowerPath)) {
+            return new Response('Not Found', { status: 404, headers: SECURITY_HEADERS });
+        }
+
+        if (url.pathname.startsWith('/api/')) {
+            try {
+                return await handleApi(request, env, ctx, url);
+            } catch (err) {
+                console.error(JSON.stringify({ message: 'unhandled api error', path: url.pathname, error: err instanceof Error ? err.message : String(err) }));
+                return jsonResponse({ success: false, message: 'Internal server error' }, 500);
+            }
+        }
+
+        // Serve static asset from Workers Static Assets binding first
+        if (env.ASSETS) {
+            const assetRes = await env.ASSETS.fetch(request);
+            if (assetRes.status !== 404) {
+                return assetRes;
+            }
+            // If an /exams/ file is missing due to casing differences, redirect to jsDelivr CDN
+            if (url.pathname.startsWith('/exams/')) {
+                return Response.redirect(
+                    `https://cdn.jsdelivr.net/gh/Kidus-yahun/past-exam-library@main${url.pathname}`,
+                    302
+                );
+            }
+        }
+
+        return new Response('Not Found', { status: 404, headers: SECURITY_HEADERS });
+    }
+};

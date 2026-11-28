@@ -6,12 +6,15 @@ import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
@@ -20,6 +23,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -35,10 +39,42 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class MainActivity extends AppCompatActivity {
 
-    private static final String APP_URL = "https://past-exam-library.vercel.app/";
-    private static final String APP_HOST = "past-exam-library.vercel.app";
+    private static final String DEFAULT_PRIMARY_URL = "https://catholic-past-exam-library.past-exam-library.workers.dev/";
+    private static final String REMOTE_CONFIG_URL = "https://raw.githubusercontent.com/Kidus-yahun/past-exam-library/main/app-config.json";
+    private static final String PREFS_NAME = "pel_app_config";
+    private static final String KEY_CONFIG_JSON = "remote_config_json";
+
+    private final List<String> candidateUrls = new ArrayList<>(Arrays.asList(
+            DEFAULT_PRIMARY_URL,
+            "https://past-exam-library.vercel.app/",
+            "https://past-exam-library.onrender.com/"
+    ));
+    private final List<String> allowedHosts = new ArrayList<>(Arrays.asList(
+            "catholic-past-exam-library.past-exam-library.workers.dev",
+            "past-exam-library.vercel.app",
+            "past-exam-library.onrender.com"
+    ));
+
+    private int currentCandidateIndex = 0;
+    private String currentAppUrl = DEFAULT_PRIMARY_URL;
+    private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -70,9 +106,11 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         initViews();
+        applyCachedConfig();
         setupFileChoosers();
         setupWebView();
         setupBackNavigation();
+        refreshRemoteConfig();
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -90,7 +128,8 @@ public class MainActivity extends AppCompatActivity {
         btnRetry.setOnClickListener(v -> {
             offlineContainer.setVisibility(View.GONE);
             webView.setVisibility(View.VISIBLE);
-            webView.reload();
+            currentCandidateIndex = 0;
+            loadAppUrl();
         });
     }
 
@@ -165,8 +204,122 @@ public class MainActivity extends AppCompatActivity {
         webView.setDownloadListener(new AppDownloadListener());
     }
 
+    private void applyCachedConfig() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            String cached = prefs.getString(KEY_CONFIG_JSON, null);
+            if (cached != null) {
+                parseConfigJson(cached);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void refreshRemoteConfig() {
+        networkExecutor.execute(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(REMOTE_CONFIG_URL);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(4000);
+                conn.setRequestMethod("GET");
+                if (conn.getResponseCode() == 200) {
+                    StringBuilder sb = new StringBuilder();
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            sb.append(line);
+                        }
+                    }
+                    String rawJson = sb.toString();
+                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                            .edit()
+                            .putString(KEY_CONFIG_JSON, rawJson)
+                            .apply();
+                    mainHandler.post(() -> {
+                        String prevPrimary = candidateUrls.isEmpty() ? "" : candidateUrls.get(0);
+                        parseConfigJson(rawJson);
+                        String newPrimary = candidateUrls.isEmpty() ? "" : candidateUrls.get(0);
+                        if (!newPrimary.isEmpty() && !newPrimary.equals(prevPrimary)) {
+                            currentCandidateIndex = 0;
+                            offlineContainer.setVisibility(View.GONE);
+                            webView.setVisibility(View.VISIBLE);
+                            loadAppUrl();
+                        }
+                    });
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+
+    private void parseConfigJson(String rawJson) {
+        try {
+            JSONObject obj = new JSONObject(rawJson);
+            String primary = obj.optString("primaryUrl", "").trim();
+            JSONArray fallbacks = obj.optJSONArray("fallbackUrls");
+            JSONArray hosts = obj.optJSONArray("allowedHosts");
+
+            if (!primary.isEmpty()) {
+                List<String> updatedUrls = new ArrayList<>();
+                updatedUrls.add(primary);
+                if (fallbacks != null) {
+                    for (int i = 0; i < fallbacks.length(); i++) {
+                        String u = fallbacks.optString(i, "").trim();
+                        if (!u.isEmpty() && !updatedUrls.contains(u)) {
+                            updatedUrls.add(u);
+                        }
+                    }
+                }
+                candidateUrls.clear();
+                candidateUrls.addAll(updatedUrls);
+            }
+
+            if (hosts != null && hosts.length() > 0) {
+                List<String> updatedHosts = new ArrayList<>();
+                for (int i = 0; i < hosts.length(); i++) {
+                    String h = hosts.optString(i, "").trim();
+                    if (!h.isEmpty()) updatedHosts.add(h);
+                }
+                if (!updatedHosts.isEmpty()) {
+                    allowedHosts.clear();
+                    allowedHosts.addAll(updatedHosts);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private void loadAppUrl() {
-        webView.loadUrl(APP_URL);
+        if (currentCandidateIndex < 0 || currentCandidateIndex >= candidateUrls.size()) {
+            currentCandidateIndex = 0;
+        }
+        currentAppUrl = candidateUrls.get(currentCandidateIndex);
+        webView.loadUrl(currentAppUrl);
+    }
+
+    private boolean isAllowedAppHost(String host) {
+        if (host == null) return false;
+        for (String allowed : allowedHosts) {
+            if (host.equalsIgnoreCase(allowed) || host.contains(allowed)) {
+                return true;
+            }
+        }
+        return host.contains("jsdelivr.net") || host.contains("github");
+    }
+
+    private void tryNextFallbackOrShowOffline() {
+        if (currentCandidateIndex + 1 < candidateUrls.size()) {
+            currentCandidateIndex++;
+            loadAppUrl();
+        } else {
+            webView.setVisibility(View.GONE);
+            offlineContainer.setVisibility(View.VISIBLE);
+        }
     }
 
     private void setupBackNavigation() {
@@ -216,7 +369,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             // Open external domains (e.g. Telegram channel t.me/...) in external browser/app
-            if (host != null && !host.contains(APP_HOST) && !host.contains("jsdelivr.net") && !host.contains("github")) {
+            if (host != null && !isAllowedAppHost(host)) {
                 try {
                     Intent intent = new Intent(Intent.ACTION_VIEW, uri);
                     startActivity(intent);
@@ -250,9 +403,20 @@ public class MainActivity extends AppCompatActivity {
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (request.isForMainFrame()) {
                 progressBar.setVisibility(View.GONE);
-                if (webView.getUrl() == null || webView.getUrl().equals(APP_URL)) {
-                    webView.setVisibility(View.GONE);
-                    offlineContainer.setVisibility(View.VISIBLE);
+                String loadedUrl = webView.getUrl();
+                if (loadedUrl == null || loadedUrl.equals(currentAppUrl) || loadedUrl.startsWith("about:")) {
+                    tryNextFallbackOrShowOffline();
+                }
+            }
+        }
+
+        @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+            if (request.isForMainFrame() && errorResponse.getStatusCode() >= 402) {
+                String reqUrl = request.getUrl() != null ? request.getUrl().toString() : "";
+                if (reqUrl.equals(currentAppUrl) || errorResponse.getStatusCode() >= 500 || errorResponse.getStatusCode() == 402) {
+                    progressBar.setVisibility(View.GONE);
+                    tryNextFallbackOrShowOffline();
                 }
             }
         }
@@ -340,5 +504,11 @@ public class MainActivity extends AppCompatActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         webView.saveState(outState);
+    }
+
+    @Override
+    protected void onDestroy() {
+        networkExecutor.shutdownNow();
+        super.onDestroy();
     }
 }

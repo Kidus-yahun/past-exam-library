@@ -1,0 +1,12 @@
+{
+  "primaryUrl": "https://catholic-past-exam-library.past-exam-library.workers.dev/",
+  "fallbackUrls": [
+    "https://past-exam-library.vercel.app/",
+    "https://past-exam-library.onrender.com/"
+  ],
+  "allowedHosts": [
+    "catholic-past-exam-library.past-exam-library.workers.dev",
+    "past-exam-library.vercel.app",
+    "past-exam-library.onrender.com"
+  ]
+}
