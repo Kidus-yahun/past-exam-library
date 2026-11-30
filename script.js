@@ -4455,7 +4455,7 @@ function showLoginView(activeTab = 'signin') {
                             Trusted by <strong>1,200+</strong> students & teachers
                         </div>
                         <div class="brevo-trust-pills">
-                            <!-- Pill 1: National Exam Prep -->
+                            <!-- Pill 1: School Exam Prep -->
                             <div class="brevo-trust-pill">
                                 <div class="brevo-pill-badge badge-google">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>
@@ -4468,7 +4468,7 @@ function showLoginView(activeTab = 'signin') {
                                     <span class="brevo-star">★</span>
                                     <span class="brevo-star">★</span>
                                 </div>
-                                <span class="brevo-pill-tag">National Exams</span>
+                                <span class="brevo-pill-tag">School Exams</span>
                             </div>
 
                             <!-- Pill 2: Curriculum Notes -->
