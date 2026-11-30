@@ -4425,75 +4425,216 @@ function showLoginView(activeTab = 'signin') {
     const isForgot = activeTab === 'forgot';
 
     app.innerHTML = `
-        <div class="auth-wrapper" style="max-width: 410px; margin: 0 auto; display: flex; flex-direction: column; width: 100%; box-sizing: border-box;">
-            <div class="auth-sheet-card auth-modal-shell" style="padding: 26px 26px 24px;">
-                ${isForgot ? '' : `
-                <div class="auth-tabs" style="margin-bottom: 22px;">
-                    <button type="button" class="auth-tab-btn ${activeTab === 'signin' ? 'active' : ''}" 
-                            onclick="showLoginView('signin')">
-                        Log in
-                    </button>
-                    <button type="button" class="auth-tab-btn ${activeTab === 'register' ? 'active' : ''}" 
-                            onclick="showLoginView('register')">
-                        Sign up
-                    </button>
-                </div>`}
+        <div class="brevo-auth-page">
+            <div class="brevo-auth-card">
+                <!-- Left Side: Visual Brand Hero & Social Proof (Cloning Brevo) -->
+                <div class="brevo-hero-side">
+                    <!-- Circuit Wireframe Decorative Lines with 4-Point Sparkles -->
+                    <div class="brevo-circuit-wrap" aria-hidden="true">
+                        <svg class="brevo-circuit-svg" viewBox="0 0 460 480" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path class="brevo-circuit-line" d="M -20,60 L 160,60 Q 190,60 190,90 L 190,200 Q 190,230 220,230 L 480,230" />
+                            <path class="brevo-circuit-line" d="M 50,460 L 50,320 Q 50,290 80,290 L 210,290" />
+                            <!-- Sparkle Star 1 -->
+                            <g class="brevo-sparkle-star" transform="translate(190, 90)">
+                                <path d="M0 -14 C1.2 -3.5 3.5 -1.2 14 0 C3.5 1.2 1.2 3.5 0 14 C-1.2 3.5 -3.5 1.2 -14 0 C-3.5 -1.2 -1.2 -3.5 0 -14 Z" fill="currentColor"/>
+                            </g>
+                            <!-- Sparkle Star 2 -->
+                            <g class="brevo-sparkle-star" transform="translate(50, 320)">
+                                <path d="M0 -11 C1 -2.8 2.8 -1 11 0 C2.8 1 1 2.8 0 11 C-1 2.8 -2.8 1 -11 0 C-2.8 -1 -1 -2.8 0 -11 Z" fill="currentColor"/>
+                            </g>
+                            <!-- Sparkle Star 3 -->
+                            <g class="brevo-sparkle-star" transform="translate(390, 230)">
+                                <path d="M0 -9 C0.8 -2.2 2.2 -0.8 9 0 C2.2 0.8 0.8 2.2 0 9 C-0.8 2.2 -2.2 0.8 -9 0 C-2.2 -0.8 -0.8 -2.2 0 -9 Z" fill="currentColor"/>
+                            </g>
+                        </svg>
+                    </div>
 
-                ${isForgot ? renderForgotPasswordViewHtml({
-                    prefix: 'portal',
-                    mode: 'portal',
-                    backOnClick: "showLoginView('signin')",
-                    switchStepOnClick: 'setPortalAuthRecovery'
-                }) : (activeTab === 'signin' ? `
-                    <form id="signin-form" onsubmit="handleSignIn(event)">
-                        <div class="auth-form-group">
-                            <label for="login-username">Your Email</label>
-                            <input type="text" id="login-username" autocomplete="username" required placeholder="name@example.com" autofocus>
+                    <!-- Floating Social Proof Card cloning the Brevo reference -->
+                    <div class="brevo-trust-card">
+                        <div class="brevo-trust-header">
+                            Trusted by <strong>1,200+</strong> students & teachers
+                        </div>
+                        <div class="brevo-trust-pills">
+                            <!-- Pill 1: National Exam Prep -->
+                            <div class="brevo-trust-pill">
+                                <div class="brevo-pill-badge badge-google">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>
+                                </div>
+                                <span class="brevo-pill-rating">4,9</span>
+                                <div class="brevo-pill-stars" aria-label="4.9 out of 5 stars">
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                </div>
+                                <span class="brevo-pill-tag">National Exams</span>
+                            </div>
+
+                            <!-- Pill 2: Curriculum Notes -->
+                            <div class="brevo-trust-pill">
+                                <div class="brevo-pill-badge badge-plane">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                                </div>
+                                <span class="brevo-pill-rating">4,8</span>
+                                <div class="brevo-pill-stars" aria-label="4.8 out of 5 stars">
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                </div>
+                                <span class="brevo-pill-tag">Chapter Notes</span>
+                            </div>
+
+                            <!-- Pill 3: Formulas & Quiz Duels -->
+                            <div class="brevo-trust-pill">
+                                <div class="brevo-pill-badge badge-diamond">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                                </div>
+                                <span class="brevo-pill-rating">5,0</span>
+                                <div class="brevo-pill-stars" aria-label="5 out of 5 stars">
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                    <span class="brevo-star">★</span>
+                                </div>
+                                <span class="brevo-pill-tag">Formula Sheets</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Side: Clean Modern Authentication Form -->
+                <div class="brevo-form-side">
+                    <!-- Brand Wordmark / Icon -->
+                    <div class="brevo-brand-top">
+                        <div class="brevo-brand-title">
+                            <span class="brevo-brand-accent">Past Exam Library</span>
+                        </div>
+                    </div>
+
+                    ${isForgot ? renderForgotPasswordViewHtml({
+                        prefix: 'portal',
+                        mode: 'portal',
+                        backOnClick: "showLoginView('signin')",
+                        switchStepOnClick: 'setPortalAuthRecovery'
+                    }) : `
+                        <!-- Main Bold Heading & Subtitle -->
+                        <div class="brevo-title-wrap">
+                            <h1 class="brevo-main-heading">${activeTab === 'signin' ? 'Study made simple' : 'Exams made simple'}</h1>
+                            <p class="brevo-sub-heading">Free to use — no subscription required.</p>
                         </div>
 
-                        ${renderPasswordFieldHtml({
-                            id: 'login-password',
-                            label: 'Password',
-                            placeholder: 'Enter password',
-                            autocomplete: 'current-password',
-                            forgotOnClick: "setPortalAuthRecovery('request')",
-                            errorId: 'portal-signin-error'
-                        })}
+                        <!-- Top Fast Entry Pills (OAuth + Guest) -->
+                        <div class="brevo-oauth-group">
+                            <button type="button" class="brevo-pill-btn btn-google" onclick="signInWithGoogle()" title="${activeTab === 'signin' ? 'Sign in with Google' : 'Sign up with Google'}">
+                                <svg width="18" height="18" viewBox="0 0 24 24" style="flex-shrink: 0;" aria-hidden="true">
+                                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+                                </svg>
+                                <span>${activeTab === 'signin' ? 'Sign in with Google' : 'Sign up with Google'}</span>
+                            </button>
 
-                        <button type="submit" class="btn-primary auth-submit-btn" id="btn-login-submit">
-                            Continue
-                        </button>
-                    </form>
-                ` : `
-                    <form id="register-form" onsubmit="handleRegister(event)">
-                        <div class="auth-form-group">
-                            <label for="reg-identifier">Your Email or Username</label>
-                            <input type="text" id="reg-identifier" autocomplete="username" required placeholder="name@example.com" autofocus>
+                            <button type="button" class="brevo-pill-btn btn-guest" onclick="setView('library')" title="Explore Library as Guest">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+                                </svg>
+                                <span>Continue as Guest student</span>
+                            </button>
                         </div>
 
-                        ${renderPasswordFieldHtml({
-                            id: 'reg-password',
-                            label: 'Password',
-                            placeholder: 'At least 4 characters',
-                            autocomplete: 'new-password'
-                        })}
-
-                        <div class="auth-form-group">
-                            <label for="reg-fullname">Full Name (optional)</label>
-                            <input type="text" id="reg-fullname" placeholder="Kidist Solomon">
+                        <!-- Divider Line with "OR" -->
+                        <div class="brevo-or-divider">
+                            <span class="brevo-or-line"></span>
+                            <span class="brevo-or-text">OR</span>
+                            <span class="brevo-or-line"></span>
                         </div>
 
-                        <button type="submit" class="btn-primary auth-submit-btn" id="btn-reg-submit">
-                            Continue
-                        </button>
-                    </form>
-                `)}
+                        <!-- Form -->
+                        ${activeTab === 'signin' ? `
+                            <form id="signin-form" onsubmit="handleSignIn(event)" class="brevo-form">
+                                <div class="brevo-field-group">
+                                    <label for="login-username" class="brevo-field-label">
+                                        Email address or username <span class="brevo-required">*</span>
+                                    </label>
+                                    <input type="text" id="login-username" class="brevo-field-input" autocomplete="username" required placeholder="name@example.com" autofocus>
+                                </div>
 
-                ${isForgot ? '' : renderGoogleAuthBlockHtml(
-                    activeTab === 'signin'
-                        ? `Don't have an account? <button type="button" onclick="showLoginView('register')">Sign up</button>`
-                        : `Already have an account? <button type="button" onclick="showLoginView('signin')">Log in</button>`
-                )}
+                                <div class="brevo-field-group">
+                                    <div class="brevo-field-label-row">
+                                        <label for="login-password" class="brevo-field-label">
+                                            Password <span class="brevo-required">*</span>
+                                        </label>
+                                        <button type="button" class="brevo-forgot-link" onclick="setPortalAuthRecovery('request')">
+                                            Forgot password?
+                                        </button>
+                                    </div>
+                                    <div class="brevo-password-wrap">
+                                        <input type="password" id="login-password" class="brevo-field-input" autocomplete="current-password" required placeholder="Enter password" oninput="this.classList.remove('auth-input-error')">
+                                        <button type="button" class="brevo-eye-btn" onclick="togglePasswordVisibility('login-password', this)" aria-label="Show password" title="Show password">
+                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        </button>
+                                    </div>
+                                    <span class="auth-inline-error" id="portal-signin-error"></span>
+                                </div>
+
+                                <button type="submit" class="brevo-primary-btn" id="btn-login-submit">
+                                    <span>Log in to Portal</span>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                                </button>
+                            </form>
+                        ` : `
+                            <form id="register-form" onsubmit="handleRegister(event)" class="brevo-form">
+                                <div class="brevo-field-group">
+                                    <label for="reg-identifier" class="brevo-field-label">
+                                        Email address or username <span class="brevo-required">*</span>
+                                    </label>
+                                    <input type="text" id="reg-identifier" class="brevo-field-input" autocomplete="username" required placeholder="name@example.com" autofocus>
+                                </div>
+
+                                <div class="brevo-field-group">
+                                    <label for="reg-fullname" class="brevo-field-label">
+                                        Full Name (optional)
+                                    </label>
+                                    <input type="text" id="reg-fullname" class="brevo-field-input" placeholder="e.g. Kidist Solomon">
+                                </div>
+
+                                <div class="brevo-field-group">
+                                    <label for="reg-password" class="brevo-field-label">
+                                        Create your password <span class="brevo-required">*</span>
+                                    </label>
+                                    <div class="brevo-password-wrap">
+                                        <input type="password" id="reg-password" class="brevo-field-input" autocomplete="new-password" required placeholder="At least 4 characters" oninput="this.classList.remove('auth-input-error')">
+                                        <button type="button" class="brevo-eye-btn" onclick="togglePasswordVisibility('reg-password', this)" aria-label="Show password" title="Show password">
+                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="brevo-primary-btn" id="btn-reg-submit">
+                                    <span>Create Free Account</span>
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                                </button>
+                            </form>
+                        `}
+
+                        <!-- Footer Toggle Link -->
+                        <div class="brevo-footer-wrap">
+                            ${activeTab === 'signin' ? `
+                                <span>Don't have an account?</span>
+                                <button type="button" class="brevo-toggle-btn" onclick="showLoginView('register')">Sign up</button>
+                            ` : `
+                                <span>Already have an account?</span>
+                                <button type="button" class="brevo-toggle-btn" onclick="showLoginView('signin')">Log in</button>
+                            `}
+                        </div>
+                    `}
+                </div>
             </div>
         </div>
     `;
