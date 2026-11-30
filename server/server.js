@@ -25,6 +25,7 @@ try {
 } catch (e) {}
 
 const https = require('https');
+const crypto = require('crypto');
 const multer = require('multer');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -510,6 +511,148 @@ app.post('/api/auth/register', rateLimitAuth, async (req, res) => {
         res.status(500).json({ success: false, message: 'Server error during registration' });
     }
 });
+
+// Log Student Forgot Password Request
+app.post('/api/auth/forgot-password', rateLimitAuth, async (req, res) => {
+    try {
+        const identifier = String(req.body?.identifier || req.body?.email || req.body?.username || '').trim();
+        if (!identifier) {
+            return res.status(400).json({ success: false, message: 'Please enter your email address or username' });
+        }
+        const user = (await db.findUserByUsernameAsync(identifier)) || (await db.findUserByEmailAsync(identifier));
+        if (user && user.role !== 'admin') {
+            db.addActivityLog({
+                type: 'password_reset',
+                userId: user.id,
+                username: user.username,
+                fullName: user.fullName || user.username,
+                details: 'Student requested password reset assistance'
+            });
+        }
+        res.json({
+            success: true,
+            message: 'Reset request logged! Get your 1-time reset code from an admin (@BGMCS1236) or use Continue with Google if you linked Google.'
+        });
+    } catch (err) {
+        console.error('Forgot password error:', err);
+        res.status(500).json({ success: false, message: 'Server error processing request' });
+    }
+});
+
+// Complete Student Password Reset Using Admin-Issued One-Time Code
+app.post('/api/auth/reset-password', rateLimitAuth, async (req, res) => {
+    try {
+        const identifier = String(req.body?.identifier || req.body?.email || req.body?.username || '').trim();
+        const resetCode = String(req.body?.resetCode || req.body?.code || '').trim();
+        const newPassword = String(req.body?.newPassword || req.body?.password || '');
+
+        if (!identifier || !resetCode) {
+            return res.status(400).json({ success: false, message: 'Account identifier and reset code are required' });
+        }
+        if (newPassword.trim().length < 4) {
+            return res.status(400).json({ success: false, message: 'New password must be at least 4 characters long' });
+        }
+
+        const user = (await db.findUserByUsernameAsync(identifier)) || (await db.findUserByEmailAsync(identifier));
+        if (!user || user.role === 'admin' || !verifyPasswordResetCode(user, resetCode)) {
+            return res.status(401).json({ success: false, message: 'Invalid or expired reset code. Request a new code from an admin.' });
+        }
+
+        const newHash = bcrypt.hashSync(newPassword, bcrypt.genSaltSync(10));
+        if (supabaseStore.isConfigured()) {
+            await supabaseStore.updateUser(user.id, { passwordHash: newHash, lastLoginAt: new Date().toISOString() });
+        }
+        const updatedUser = db.updateUserPassword(user.id, newHash) || { ...user, passwordHash: newHash };
+        const token = generateToken(updatedUser);
+
+        db.addActivityLog({
+            type: 'password_reset_complete',
+            userId: updatedUser.id,
+            username: updatedUser.username,
+            fullName: updatedUser.fullName || updatedUser.username,
+            details: 'Student password reset via one-time recovery code'
+        });
+
+        res.json({
+            success: true,
+            message: 'Password updated! You are now signed in.',
+            token,
+            user: {
+                id: updatedUser.id,
+                username: updatedUser.username,
+                email: updatedUser.email,
+                role: updatedUser.role,
+                fullName: updatedUser.fullName || updatedUser.username
+            }
+        });
+    } catch (err) {
+        console.error('Reset password error:', err);
+        res.status(500).json({ success: false, message: 'Server error resetting password' });
+    }
+});
+
+// Admin: Generate One-Time Student Password Reset Code
+app.post('/api/admin/students/:id/reset-code', authenticateToken, requireAdmin, async (req, res) => {
+    try {
+        const user = await db.findUserByIdAsync(req.params.id);
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'Student account not found' });
+        }
+        if (user.role === 'admin') {
+            return res.status(400).json({ success: false, message: 'Admin passwords are managed via environment secrets' });
+        }
+        const resetCode = generatePasswordResetCode(user, 0);
+        res.json({
+            success: true,
+            resetCode,
+            expiresIn: '24–48 hours (single use)',
+            student: {
+                id: user.id,
+                username: user.username,
+                email: user.email,
+                fullName: user.fullName || user.username
+            }
+        });
+    } catch (err) {
+        console.error('Admin reset code error:', err);
+        res.status(500).json({ success: false, message: 'Server error generating reset code' });
+    }
+});
+
+const RESET_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function normalizeResetCode(raw) {
+    return String(raw || '')
+        .toUpperCase()
+        .replace(/^PEL[-_\s]*/i, '')
+        .replace(/[^A-Z0-9]/g, '');
+}
+
+function generatePasswordResetCode(user, dayOffset = 0) {
+    const dayBucket = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) + dayOffset;
+    const hashFingerprint = String(user.passwordHash || '').slice(0, 14);
+    const payload = `pel-reset:${user.id}:${hashFingerprint}:${dayBucket}`;
+    const sig = crypto.createHmac('sha256', JWT_SECRET).update(payload).digest();
+    let chars = '';
+    for (let i = 0; i < 8; i++) {
+        chars += RESET_CODE_ALPHABET[sig[i] % RESET_CODE_ALPHABET.length];
+    }
+    return `PEL-${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+}
+
+function verifyPasswordResetCode(user, providedCode) {
+    const normalized = normalizeResetCode(providedCode);
+    if (normalized.length !== 8) return false;
+    const providedBuf = Buffer.from(normalized, 'utf8');
+    for (const offset of [0, -1]) {
+        const expected = normalizeResetCode(generatePasswordResetCode(user, offset));
+        const expectedBuf = Buffer.from(expected, 'utf8');
+        if (providedBuf.length === expectedBuf.length && crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 // Verify Current Token & Return Latest User Data
 app.get('/api/auth/me', authenticateToken, (req, res) => {

@@ -9882,4 +9882,350 @@ html.has-svg-liquid-glass .home-mode-tabs {
     color: #4338ca !important;
 }
 
+/* ========================================================
+   AUTH MODAL & RECOVERY UI POLISH (LIGHT + DARK, AUTOFILL FIX)
+======================================================== */
+.modal-body {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+}
+
+.modal-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+.modal-body::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.modal-body::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.28);
+    border-radius: 9999px;
+}
+
+.modal-body::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.45);
+}
+
+.modal-dialog:has(.auth-modal-shell) {
+    max-width: 452px;
+    background: rgba(13, 19, 38, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(129, 140, 248, 0.14);
+    backdrop-filter: blur(24px) saturate(1.5);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+}
+
+[data-theme="light"] .modal-dialog:has(.auth-modal-shell) {
+    background: rgba(255, 255, 255, 0.97);
+    border-color: rgba(15, 23, 42, 0.12);
+    box-shadow: 0 24px 54px rgba(15, 23, 42, 0.16);
+}
+
+.modal-dialog:has(.auth-modal-shell) .modal-header {
+    padding: 18px 24px;
+}
+
+.modal-dialog:has(.auth-modal-shell) .modal-header h3 {
+    font-size: 18px;
+    letter-spacing: -0.2px;
+}
+
+.modal-dialog:has(.auth-modal-shell) .modal-body {
+    padding: 20px 24px 24px;
+}
+
+.auth-modal-hero {
+    text-align: center;
+    margin-bottom: 18px;
+}
+
+.auth-modal-badge {
+    width: 50px;
+    height: 50px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(168, 85, 247, 0.18));
+    border: 1px solid rgba(165, 180, 252, 0.32);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #a5b4fc;
+    margin-bottom: 10px;
+    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.22);
+}
+
+[data-theme="light"] .auth-modal-badge {
+    background: linear-gradient(135deg, rgba(79, 70, 229, 0.12), rgba(124, 58, 237, 0.1));
+    border-color: rgba(79, 70, 229, 0.25);
+    color: #4f46e5;
+}
+
+.auth-modal-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-main);
+    margin: 0 0 5px 0;
+    letter-spacing: -0.3px;
+}
+
+.auth-modal-desc {
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0 auto;
+    max-width: 360px;
+}
+
+.auth-modal-shell .auth-tabs {
+    border-radius: 14px;
+    padding: 4px;
+    margin-bottom: 18px;
+    gap: 4px;
+}
+
+.auth-modal-shell .auth-tab-btn {
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 13.5px;
+    min-height: 40px;
+}
+
+.auth-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+}
+
+.auth-label-row label {
+    margin-bottom: 0 !important;
+}
+
+.auth-forgot-link {
+    background: transparent;
+    border: none;
+    padding: 4px 6px;
+    margin: -4px -6px -4px 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #a5b4fc;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: color 0.18s ease, background 0.18s ease;
+}
+
+.auth-forgot-link:hover {
+    color: #c7d2fe;
+    background: rgba(129, 140, 248, 0.12);
+}
+
+[data-theme="light"] .auth-forgot-link {
+    color: #4f46e5;
+}
+
+[data-theme="light"] .auth-forgot-link:hover {
+    color: #4338ca;
+    background: rgba(79, 70, 229, 0.08);
+}
+
+.auth-password-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.auth-password-wrap input {
+    padding-right: 46px !important;
+}
+
+.auth-eye-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: color 0.18s ease, background 0.18s ease;
+}
+
+.auth-eye-btn:hover {
+    color: var(--text-main);
+    background: rgba(148, 163, 184, 0.14);
+}
+
+/* Fix harsh white browser autofill background in dark & light themes */
+.auth-form-group input:-webkit-autofill,
+.auth-form-group input:-webkit-autofill:hover,
+.auth-form-group input:-webkit-autofill:focus,
+.modal-dialog input:-webkit-autofill,
+.modal-dialog input:-webkit-autofill:hover,
+.modal-dialog input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #f8fafc !important;
+    -webkit-box-shadow: 0 0 0 1000px #111932 inset !important;
+    box-shadow: 0 0 0 1000px #111932 inset !important;
+    caret-color: #f8fafc;
+    border-color: rgba(129, 140, 248, 0.45) !important;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
+[data-theme="light"] .auth-form-group input:-webkit-autofill,
+[data-theme="light"] .auth-form-group input:-webkit-autofill:hover,
+[data-theme="light"] .auth-form-group input:-webkit-autofill:focus,
+[data-theme="light"] .modal-dialog input:-webkit-autofill,
+[data-theme="light"] .modal-dialog input:-webkit-autofill:hover,
+[data-theme="light"] .modal-dialog input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #0f172a !important;
+    -webkit-box-shadow: 0 0 0 1000px #f8fafc inset !important;
+    box-shadow: 0 0 0 1000px #f8fafc inset !important;
+    caret-color: #0f172a;
+}
+
+/* Refine primary button aesthetic (remove dated top plastic gloss bar) */
+.btn-primary::after {
+    display: none !important;
+}
+
+.auth-submit-btn {
+    width: 100%;
+    min-height: 46px;
+    border-radius: 13px !important;
+    font-size: 14.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.1px;
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 55%, #7c3aed 100%) !important;
+    border: 1px solid rgba(199, 210, 254, 0.28) !important;
+    box-shadow: 0 8px 22px rgba(79, 70, 229, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+.auth-submit-btn:hover {
+    box-shadow: 0 12px 26px rgba(99, 102, 241, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.34) !important;
+}
+
+[data-theme="light"] .auth-modal-shell .auth-form-group label {
+    color: #334155;
+}
+
+[data-theme="light"] .auth-modal-shell .auth-form-group input {
+    background: #f8fafc;
+    border-color: rgba(15, 23, 42, 0.15);
+    color: #0f172a;
+}
+
+[data-theme="light"] .auth-modal-shell .auth-form-group input:focus {
+    background: #ffffff;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+}
+
+.auth-recovery-box {
+    background: rgba(99, 102, 241, 0.08);
+    border: 1px solid rgba(129, 140, 248, 0.24);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+}
+
+[data-theme="light"] .auth-recovery-box {
+    background: rgba(79, 70, 229, 0.05);
+    border-color: rgba(79, 70, 229, 0.18);
+}
+
+.auth-recovery-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin: 0 0 4px 0;
+}
+
+.auth-recovery-copy {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    margin: 0;
+}
+
+.auth-inline-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+}
+
+.auth-text-action {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 4px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: color 0.18s ease;
+}
+
+.auth-text-action:hover {
+    color: var(--text-main);
+}
+
+.auth-code-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    font-weight: 700;
+}
+
+.auth-telegram-help {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: 100%;
+    min-height: 42px;
+    margin-top: 10px;
+    padding: 9px 14px;
+    border-radius: 12px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #38bdf8;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.auth-telegram-help:hover {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(56, 189, 248, 0.5);
+}
+
+[data-theme="light"] .auth-telegram-help {
+    background: rgba(2, 132, 199, 0.08);
+    border-color: rgba(2, 132, 199, 0.26);
+    color: #0369a1;
+}
+
+@media (max-width: 480px) {
+    .modal-dialog:has(.auth-modal-shell) .modal-header {
+        padding: 16px 18px;
+    }
+    .modal-dialog:has(.auth-modal-shell) .modal-body {
+        padding: 16px 18px 20px;
+    }
+}
+
 

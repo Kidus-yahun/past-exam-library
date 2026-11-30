@@ -116,6 +116,40 @@ function timingSafeEqualString(a, b) {
     return diff === 0;
 }
 
+const RESET_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function normalizeResetCode(raw) {
+    return String(raw || '')
+        .toUpperCase()
+        .replace(/^PEL[-_\s]*/i, '')
+        .replace(/[^A-Z0-9]/g, '');
+}
+
+async function generatePasswordResetCode(user, env, dayOffset = 0) {
+    const dayBucket = Math.floor(Date.now() / (24 * 60 * 60 * 1000)) + dayOffset;
+    const hashFingerprint = String(user.passwordHash || '').slice(0, 14);
+    const key = await importHmacKey(getJwtSecret(env), 'sign');
+    const payload = `pel-reset:${user.id}:${hashFingerprint}:${dayBucket}`;
+    const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)));
+    let chars = '';
+    for (let i = 0; i < 8; i++) {
+        chars += RESET_CODE_ALPHABET[sig[i] % RESET_CODE_ALPHABET.length];
+    }
+    return `PEL-${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+}
+
+async function verifyPasswordResetCode(user, providedCode, env) {
+    const normalized = normalizeResetCode(providedCode);
+    if (normalized.length !== 8) return false;
+    for (const offset of [0, -1]) {
+        const expected = normalizeResetCode(await generatePasswordResetCode(user, env, offset));
+        if (timingSafeEqualString(normalized, expected)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function getSupabaseConfig(env) {
     const url = env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '';
     const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_KEY || env.SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -512,6 +546,93 @@ async function handleApi(request, env, ctx, url) {
         }, 201);
     }
 
+    if (path === '/api/auth/forgot-password' && method === 'POST') {
+        const body = await readJsonBody(request);
+        const identifier = String(body.identifier || body.email || body.username || '').trim();
+        if (!identifier) {
+            return jsonResponse({ success: false, message: 'Please enter your email address or username' }, 400);
+        }
+
+        const user = await findUserByIdentifier(env, identifier);
+        if (user && user.role !== 'admin') {
+            ctx.waitUntil(logActivityToSupabase(env, {
+                type: 'password_reset',
+                userId: user.id,
+                username: user.username,
+                fullName: user.fullName || user.username,
+                details: 'Student requested password reset assistance'
+            }));
+        }
+
+        return jsonResponse({
+            success: true,
+            message: 'Reset request logged! Get your 1-time reset code from an admin (@BGMCS1236) or use Continue with Google if you linked Google.'
+        });
+    }
+
+    if (path === '/api/auth/reset-password' && method === 'POST') {
+        const body = await readJsonBody(request);
+        const identifier = String(body.identifier || body.email || body.username || '').trim();
+        const resetCode = String(body.resetCode || body.code || '').trim();
+        const newPassword = String(body.newPassword || body.password || '');
+
+        if (!identifier || !resetCode) {
+            return jsonResponse({ success: false, message: 'Account identifier and reset code are required' }, 400);
+        }
+        if (newPassword.trim().length < 4) {
+            return jsonResponse({ success: false, message: 'New password must be at least 4 characters long' }, 400);
+        }
+
+        const sb = getSupabaseConfig(env);
+        if (!sb.enabled) {
+            return jsonResponse({ success: false, message: 'Cloud account service is not configured yet' }, 503);
+        }
+
+        const user = await findUserByIdentifier(env, identifier);
+        if (!user || user.role === 'admin') {
+            return jsonResponse({ success: false, message: 'Invalid account or reset code' }, 401);
+        }
+
+        const validCode = await verifyPasswordResetCode(user, resetCode, env);
+        if (!validCode) {
+            return jsonResponse({ success: false, message: 'Invalid or expired reset code. Request a new code from an admin.' }, 401);
+        }
+
+        const newHash = bcrypt.hashSync(newPassword, bcrypt.genSaltSync(10));
+        const nowIso = new Date().toISOString();
+        const updatedRows = await supabaseFetch(env, `users?id=eq.${encodeURIComponent(user.id)}`, {
+            method: 'PATCH',
+            headers: { Prefer: 'return=representation' },
+            body: { password_hash: newHash, last_login_at: nowIso }
+        });
+        if (!Array.isArray(updatedRows) || !updatedRows[0]) {
+            return jsonResponse({ success: false, message: 'Could not update password. Please try again.' }, 500);
+        }
+
+        const refreshedUser = mapSupabaseUser(updatedRows[0]);
+        const token = await signJwt(refreshedUser, env);
+        ctx.waitUntil(logActivityToSupabase(env, {
+            type: 'password_reset_complete',
+            userId: refreshedUser.id,
+            username: refreshedUser.username,
+            fullName: refreshedUser.fullName || refreshedUser.username,
+            details: 'Student password reset via one-time recovery code'
+        }));
+
+        return jsonResponse({
+            success: true,
+            message: 'Password updated! You are now signed in.',
+            token,
+            user: {
+                id: refreshedUser.id,
+                username: refreshedUser.username,
+                email: refreshedUser.email,
+                role: refreshedUser.role,
+                fullName: refreshedUser.fullName || refreshedUser.username
+            }
+        });
+    }
+
     if (path === '/api/auth/me' && method === 'GET') {
         const decoded = await authenticateRequest(request, env);
         if (!decoded) return jsonResponse({ success: false, message: 'Access token required' }, 401);
@@ -674,6 +795,39 @@ async function handleApi(request, env, ctx, url) {
             total: students.length,
             isCloudConnected: getSupabaseConfig(env).enabled,
             students
+        });
+    }
+
+    if (path.startsWith('/api/admin/students/') && path.endsWith('/reset-code') && method === 'POST') {
+        const decoded = await authenticateRequest(request, env);
+        if (!decoded) return jsonResponse({ success: false, message: 'Access token required' }, 401);
+        if (decoded.role !== 'admin') return jsonResponse({ success: false, message: 'Administrator privileges required' }, 403);
+
+        const targetId = decodeURIComponent(path.slice('/api/admin/students/'.length, -'/reset-code'.length));
+        if (!targetId) {
+            return jsonResponse({ success: false, message: 'Student ID is required' }, 400);
+        }
+
+        const rows = await supabaseFetch(env, `users?id=eq.${encodeURIComponent(targetId)}&limit=1`);
+        const user = (Array.isArray(rows) && rows[0]) ? mapSupabaseUser(rows[0]) : null;
+        if (!user) {
+            return jsonResponse({ success: false, message: 'Student account not found' }, 404);
+        }
+        if (user.role === 'admin') {
+            return jsonResponse({ success: false, message: 'Admin passwords are managed via Worker secrets' }, 400);
+        }
+
+        const resetCode = await generatePasswordResetCode(user, env, 0);
+        return jsonResponse({
+            success: true,
+            resetCode,
+            expiresIn: '24–48 hours (single use)',
+            student: {
+                id: user.id,
+                username: user.username,
+                email: user.email,
+                fullName: user.fullName || user.username
+            }
         });
     }
 

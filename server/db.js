@@ -365,6 +365,15 @@ class Database {
         return user;
     }
 
+    updateUserPassword(id, passwordHash) {
+        const user = this.data.users.find(u => u.id === id);
+        if (!user) return null;
+        user.passwordHash = passwordHash;
+        user.lastLoginAt = new Date().toISOString();
+        this.save();
+        return user;
+    }
+
     // Category operations
     getCategories() {
         return this.data.categories;
