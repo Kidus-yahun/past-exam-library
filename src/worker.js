@@ -116,13 +116,8 @@ function timingSafeEqualString(a, b) {
     return diff === 0;
 }
 
-const RESET_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
 function normalizeResetCode(raw) {
-    return String(raw || '')
-        .toUpperCase()
-        .replace(/^PEL[-_\s]*/i, '')
-        .replace(/[^A-Z0-9]/g, '');
+    return String(raw || '').replace(/\D/g, '');
 }
 
 async function generatePasswordResetCode(user, env, dayOffset = 0) {
@@ -131,16 +126,13 @@ async function generatePasswordResetCode(user, env, dayOffset = 0) {
     const key = await importHmacKey(getJwtSecret(env), 'sign');
     const payload = `pel-reset:${user.id}:${hashFingerprint}:${dayBucket}`;
     const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload)));
-    let chars = '';
-    for (let i = 0; i < 8; i++) {
-        chars += RESET_CODE_ALPHABET[sig[i] % RESET_CODE_ALPHABET.length];
-    }
-    return `PEL-${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+    const num = (((sig[0] << 24) | (sig[1] << 16) | (sig[2] << 8) | sig[3]) >>> 0) % 900000 + 100000;
+    return String(num);
 }
 
 async function verifyPasswordResetCode(user, providedCode, env) {
     const normalized = normalizeResetCode(providedCode);
-    if (normalized.length !== 8) return false;
+    if (normalized.length !== 6) return false;
     for (const offset of [0, -1]) {
         const expected = normalizeResetCode(await generatePasswordResetCode(user, env, offset));
         if (timingSafeEqualString(normalized, expected)) {
@@ -637,11 +629,27 @@ async function handleApi(request, env, ctx, url) {
             emailed: Boolean(emailResult.sent),
             emailConfigured: hasProvider,
             message: emailResult.sent
-                ? 'If that email is registered, a 1-time reset code has been sent to your inbox.'
-                : hasProvider
-                    ? 'If that email is registered, a 1-time reset code has been sent.'
-                    : 'Reset request saved! Enter a reset code from your admin below, or sign in with Google.'
+                ? 'If that email is registered, a 6-digit verification code has been sent.'
+                : 'Reset request recorded. Enter your 6-digit verification code to continue.'
         });
+    }
+
+    if (path === '/api/auth/verify-reset-code' && method === 'POST') {
+        const body = await readJsonBody(request);
+        const identifier = String(body.identifier || body.email || body.username || '').trim();
+        const resetCode = String(body.resetCode || body.code || '').trim();
+        if (!identifier || !resetCode) {
+            return jsonResponse({ success: false, message: 'Account and 6-digit code are required' }, 400);
+        }
+        const user = await findUserByIdentifier(env, identifier);
+        if (!user || user.role === 'admin') {
+            return jsonResponse({ success: false, message: 'Invalid verification code' }, 401);
+        }
+        const valid = await verifyPasswordResetCode(user, resetCode, env);
+        if (!valid) {
+            return jsonResponse({ success: false, message: 'Invalid or expired verification code' }, 401);
+        }
+        return jsonResponse({ success: true });
     }
 
     if (path === '/api/auth/reset-password' && method === 'POST') {

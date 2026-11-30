@@ -539,6 +539,25 @@ app.post('/api/auth/forgot-password', rateLimitAuth, async (req, res) => {
     }
 });
 
+// Verify 6-Digit Student Reset Code
+app.post('/api/auth/verify-reset-code', rateLimitAuth, async (req, res) => {
+    try {
+        const identifier = String(req.body?.identifier || req.body?.email || req.body?.username || '').trim();
+        const resetCode = String(req.body?.resetCode || req.body?.code || '').trim();
+        if (!identifier || !resetCode) {
+            return res.status(400).json({ success: false, message: 'Account and 6-digit code are required' });
+        }
+        const user = (await db.findUserByUsernameAsync(identifier)) || (await db.findUserByEmailAsync(identifier));
+        if (!user || user.role === 'admin' || !verifyPasswordResetCode(user, resetCode)) {
+            return res.status(401).json({ success: false, message: 'Invalid or expired verification code' });
+        }
+        res.json({ success: true });
+    } catch (err) {
+        console.error('Verify reset code error:', err);
+        res.status(500).json({ success: false, message: 'Server error verifying code' });
+    }
+});
+
 // Complete Student Password Reset Using Admin-Issued One-Time Code
 app.post('/api/auth/reset-password', rateLimitAuth, async (req, res) => {
     try {
@@ -619,13 +638,8 @@ app.post('/api/admin/students/:id/reset-code', authenticateToken, requireAdmin, 
     }
 });
 
-const RESET_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
 function normalizeResetCode(raw) {
-    return String(raw || '')
-        .toUpperCase()
-        .replace(/^PEL[-_\s]*/i, '')
-        .replace(/[^A-Z0-9]/g, '');
+    return String(raw || '').replace(/\D/g, '');
 }
 
 function generatePasswordResetCode(user, dayOffset = 0) {
@@ -633,16 +647,13 @@ function generatePasswordResetCode(user, dayOffset = 0) {
     const hashFingerprint = String(user.passwordHash || '').slice(0, 14);
     const payload = `pel-reset:${user.id}:${hashFingerprint}:${dayBucket}`;
     const sig = crypto.createHmac('sha256', JWT_SECRET).update(payload).digest();
-    let chars = '';
-    for (let i = 0; i < 8; i++) {
-        chars += RESET_CODE_ALPHABET[sig[i] % RESET_CODE_ALPHABET.length];
-    }
-    return `PEL-${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+    const num = (((sig[0] << 24) | (sig[1] << 16) | (sig[2] << 8) | sig[3]) >>> 0) % 900000 + 100000;
+    return String(num);
 }
 
 function verifyPasswordResetCode(user, providedCode) {
     const normalized = normalizeResetCode(providedCode);
-    if (normalized.length !== 8) return false;
+    if (normalized.length !== 6) return false;
     const providedBuf = Buffer.from(normalized, 'utf8');
     for (const offset of [0, -1]) {
         const expected = normalizeResetCode(generatePasswordResetCode(user, offset));

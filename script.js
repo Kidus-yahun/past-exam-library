@@ -609,107 +609,210 @@ function togglePasswordVisibility(inputId, btn) {
     }
 }
 
-function renderPasswordFieldHtml({ id, label = 'Password', placeholder = 'Your password', autocomplete = 'current-password', forgotOnClick = '' }) {
+function renderPasswordFieldHtml({ id, label = 'Password', placeholder = 'Enter password', autocomplete = 'current-password', forgotOnClick = '', errorId = '' }) {
     return `
         <div class="auth-form-group">
-            <div class="auth-label-row">
-                <label for="${id}">${label}</label>
-                ${forgotOnClick ? `<button type="button" class="auth-forgot-link" onclick="${forgotOnClick}">Forgot password?</button>` : ''}
-            </div>
+            <label for="${id}">${label}</label>
             <div class="auth-password-wrap">
-                <input type="password" id="${id}" autocomplete="${autocomplete}" required placeholder="${placeholder}">
+                <input type="password" id="${id}" autocomplete="${autocomplete}" required placeholder="${placeholder}" oninput="this.classList.remove('auth-input-error')">
                 <button type="button" class="auth-eye-btn" onclick="togglePasswordVisibility('${id}', this)" aria-label="Show password" title="Show password">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
             </div>
+            ${(forgotOnClick || errorId) ? `
+            <div class="auth-field-meta">
+                ${errorId ? `<span class="auth-inline-error" id="${errorId}"></span>` : '<span></span>'}
+                ${forgotOnClick ? `<button type="button" class="auth-forgot-link" onclick="${forgotOnClick}">Forgot password?</button>` : ''}
+            </div>` : ''}
         </div>
     `;
 }
 
-function renderGoogleAuthBlockHtml() {
+function renderGoogleAuthBlockHtml(footerSwitchHtml = '') {
     return `
-        <div class="auth-divider" style="margin: 16px 0 12px;">
-            <span>OR CONTINUE WITH</span>
+        <div class="auth-divider" style="margin: 18px 0 14px;">
+            <span>Or</span>
         </div>
-        <button type="button" class="btn-google-auth" onclick="signInWithGoogle()" style="border-radius: 13px; min-height: 44px;" title="Sign in or register with your Google account">
+        <button type="button" class="btn-google-auth" onclick="signInWithGoogle()" title="Login with Google">
             <svg width="18" height="18" viewBox="0 0 24 24" style="flex-shrink: 0;" aria-hidden="true">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
             </svg>
-            <span>Continue with Google</span>
+            <span>Login with Google</span>
         </button>
+        ${footerSwitchHtml ? `<div class="auth-footer-switch">${footerSwitchHtml}</div>` : ''}
     `;
+}
+
+function getOtpCodeValue(prefix) {
+    let digits = '';
+    for (let i = 0; i < 6; i++) {
+        const el = document.getElementById(`${prefix}-otp-${i}`);
+        digits += (el?.value || '').replace(/\D/g, '');
+    }
+    return digits.slice(0, 6);
+}
+
+function handleOtpInput(prefix, idx, inputEl) {
+    const raw = (inputEl.value || '').replace(/\D/g, '');
+    if (raw.length > 1) {
+        fillOtpBoxes(prefix, raw, idx);
+        return;
+    }
+    inputEl.value = raw;
+    const errEl = document.getElementById(`${prefix}-otp-error`);
+    if (errEl) errEl.textContent = '';
+    if (raw && idx < 5) {
+        document.getElementById(`${prefix}-otp-${idx + 1}`)?.focus();
+    }
+}
+
+function handleOtpKeyDown(prefix, idx, e) {
+    if (e.key === 'Backspace' && !e.target.value && idx > 0) {
+        const prev = document.getElementById(`${prefix}-otp-${idx - 1}`);
+        if (prev) {
+            prev.value = '';
+            prev.focus();
+        }
+    }
+}
+
+function handleOtpPaste(prefix, e) {
+    const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+    const digits = text.replace(/\D/g, '');
+    if (digits) {
+        e.preventDefault();
+        fillOtpBoxes(prefix, digits, 0);
+    }
+}
+
+function fillOtpBoxes(prefix, digits, startIdx = 0) {
+    let pos = startIdx;
+    for (const ch of digits) {
+        if (pos > 5) break;
+        const box = document.getElementById(`${prefix}-otp-${pos}`);
+        if (box) box.value = ch;
+        pos++;
+    }
+    const focusIdx = Math.min(pos, 5);
+    document.getElementById(`${prefix}-otp-${focusIdx}`)?.focus();
 }
 
 function renderForgotPasswordViewHtml({ prefix, mode, backOnClick, switchStepOnClick }) {
     const step = window._authRecoveryState.step || 'request';
     const prefillId = escapeQuotes(window._authRecoveryState.identifier || '');
-    const emailDelivered = Boolean(window._authRecoveryState.emailed);
 
-    if (step === 'code') {
-        const codeHint = emailDelivered
-            ? 'We sent a 1-time reset code to your email (looks like <strong>PEL-XXXX-XXXX</strong>). Enter it below with your new password.'
-            : 'Enter your 1-time reset code (looks like <strong>PEL-XXXX-XXXX</strong>) and choose a new password.';
+    if (step === 'verify') {
+        const otpBoxes = [0, 1, 2, 3, 4, 5].map((i) => `
+            <input
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="one-time-code"
+                id="${prefix}-otp-${i}"
+                class="auth-otp-box"
+                aria-label="Verification code digit ${i + 1}"
+                oninput="handleOtpInput('${prefix}', ${i}, this)"
+                onkeydown="handleOtpKeyDown('${prefix}', ${i}, event)"
+                onpaste="handleOtpPaste('${prefix}', event)"
+                ${i === 0 ? 'autofocus' : ''}
+            >
+        `).join('');
+
         return `
-            <div class="auth-recovery-box">
-                <p class="auth-recovery-title">Enter Your Reset Code</p>
-                <p class="auth-recovery-copy">${codeHint}</p>
-            </div>
-            <form onsubmit="handleResetPasswordSubmit(event, '${prefix}', '${mode}')">
-                <div class="auth-form-group">
-                    <label for="${prefix}-reset-identifier">Email Address or Username</label>
-                    <input type="text" id="${prefix}-reset-identifier" value="${prefillId}" autocomplete="username" required placeholder="student@example.com or username">
+            <div class="auth-flow-card">
+                <div class="auth-step-icon-tile" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
                 </div>
-                <div class="auth-form-group">
-                    <label for="${prefix}-reset-code">One-Time Reset Code</label>
-                    <input type="text" id="${prefix}-reset-code" class="auth-code-input" required placeholder="PEL-XXXX-XXXX" autocomplete="off">
+                <h3 class="auth-flow-title">Verify Your Email</h3>
+                <p class="auth-flow-subtitle">Enter the 6-digit verification code</p>
+
+                <form onsubmit="handleVerifyResetCodeSubmit(event, '${prefix}', '${switchStepOnClick}')">
+                    <div class="auth-otp-row">${otpBoxes}</div>
+                    <div class="auth-inline-error" id="${prefix}-otp-error" style="min-height: 18px; margin: -8px 0 8px;"></div>
+                    <button type="submit" class="btn-primary auth-btn-pill-blue" id="${prefix}-btn-verify-submit">
+                        Continue
+                    </button>
+                </form>
+
+                <div class="auth-resend-row">
+                    Didn't you receive any code? <button type="button" onclick="resendForgotPasswordCode('${prefix}', '${switchStepOnClick}')">Resend Code</button>
                 </div>
-                ${renderPasswordFieldHtml({
-                    id: `${prefix}-reset-newpass`,
-                    label: 'New Password',
-                    placeholder: 'At least 4 characters',
-                    autocomplete: 'new-password'
-                })}
-                <button type="submit" class="btn-primary auth-submit-btn" id="${prefix}-btn-reset-submit">
-                    Update Password &amp; Sign In
+                <button type="button" class="auth-flow-back" onclick="${backOnClick}">
+                    ← back to login
                 </button>
-            </form>
-            <div class="auth-inline-actions">
-                <button type="button" class="auth-text-action" onclick="${backOnClick}">← Back to Sign In</button>
-                <button type="button" class="auth-text-action" onclick="${switchStepOnClick}('request')">Resend Reset Code</button>
+            </div>
+        `;
+    }
+
+    if (step === 'reset') {
+        return `
+            <div class="auth-flow-card">
+                <div class="auth-step-icon-tile" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+                </div>
+                <h3 class="auth-flow-title" style="margin-bottom: 20px;">Reset Your Password</h3>
+
+                <form onsubmit="handleResetPasswordSubmit(event, '${prefix}', '${mode}')">
+                    <div class="auth-pill-field">
+                        <span class="auth-pill-leading-icon" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </span>
+                        <input type="password" id="${prefix}-reset-newpass" class="auth-pill-input has-trailing" autocomplete="new-password" required placeholder="Enter your new password" autofocus>
+                        <button type="button" class="auth-eye-btn" onclick="togglePasswordVisibility('${prefix}-reset-newpass', this)" aria-label="Show password">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
+                    <div class="auth-pill-field">
+                        <span class="auth-pill-leading-icon" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </span>
+                        <input type="password" id="${prefix}-reset-confirmpass" class="auth-pill-input has-trailing" autocomplete="new-password" required placeholder="Confirm your password">
+                        <button type="button" class="auth-eye-btn" onclick="togglePasswordVisibility('${prefix}-reset-confirmpass', this)" aria-label="Show confirm password">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
+                    <div class="auth-inline-error" id="${prefix}-reset-error" style="min-height: 18px; margin: -2px 0 6px;"></div>
+                    <button type="submit" class="btn-primary auth-btn-pill-blue" id="${prefix}-btn-reset-submit">
+                        Continue
+                    </button>
+                    <button type="button" class="auth-btn-pill-cancel" onclick="${backOnClick}">
+                        Cancel
+                    </button>
+                </form>
             </div>
         `;
     }
 
     return `
-        <div class="auth-recovery-box">
-            <p class="auth-recovery-title">${window._authRecoveryState.requestSent ? 'Reset Request Received' : 'Reset Your Password'}</p>
-            <p class="auth-recovery-copy">
-                ${window._authRecoveryState.requestSent
-                    ? (window._authRecoveryState.statusMessage || 'Your reset request is saved. Enter your reset code below or sign in with Google if your account is linked.')
-                    : 'Enter your registered email address or username to receive a 1-time reset code.'}
-            </p>
-        </div>
-        <form onsubmit="handleForgotPasswordRequest(event, '${prefix}', '${switchStepOnClick}')">
-            <div class="auth-form-group">
-                <label for="${prefix}-forgot-identifier">Email Address or Username</label>
-                <input type="text" id="${prefix}-forgot-identifier" value="${prefillId}" autocomplete="username" required placeholder="student@example.com or username" autofocus>
+        <div class="auth-flow-card">
+            <div class="auth-step-icon-tile" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>
             </div>
-            <button type="submit" class="btn-primary auth-submit-btn" id="${prefix}-btn-forgot-submit">
-                ${window._authRecoveryState.requestSent ? 'Send Reset Code Again' : 'Send Reset Code'}
+            <h3 class="auth-flow-title" style="margin-bottom: 20px;">Forgot Your Password</h3>
+
+            <form onsubmit="handleForgotPasswordRequest(event, '${prefix}', '${switchStepOnClick}')">
+                <div class="auth-pill-field">
+                    <span class="auth-pill-leading-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    </span>
+                    <input type="text" id="${prefix}-forgot-identifier" class="auth-pill-input" value="${prefillId}" autocomplete="username" required placeholder="Enter your email" autofocus>
+                </div>
+                <button type="submit" class="btn-primary auth-btn-pill-blue" id="${prefix}-btn-forgot-submit">
+                    Submit Now
+                </button>
+            </form>
+            <button type="button" class="auth-flow-back" onclick="${backOnClick}">
+                ← back to login
             </button>
-        </form>
-        <div class="auth-inline-actions">
-            <button type="button" class="auth-text-action" onclick="${backOnClick}">← Back to Sign In</button>
-            <button type="button" class="auth-text-action" onclick="${switchStepOnClick}('code')">I already have a Reset Code →</button>
         </div>
     `;
 }
 
 function setDownloadAuthRecovery(step) {
-    const currentInput = document.getElementById('dl-login-username') || document.getElementById('dl-forgot-identifier') || document.getElementById('dl-reset-identifier');
+    const currentInput = document.getElementById('dl-login-username') || document.getElementById('dl-forgot-identifier');
     if (currentInput && currentInput.value.trim()) {
         window._authRecoveryState.identifier = currentInput.value.trim();
     }
@@ -718,7 +821,7 @@ function setDownloadAuthRecovery(step) {
 }
 
 function setPortalAuthRecovery(step) {
-    const currentInput = document.getElementById('login-username') || document.getElementById('portal-forgot-identifier') || document.getElementById('portal-reset-identifier');
+    const currentInput = document.getElementById('login-username') || document.getElementById('portal-forgot-identifier');
     if (currentInput && currentInput.value.trim()) {
         window._authRecoveryState.identifier = currentInput.value.trim();
     }
@@ -736,7 +839,7 @@ async function handleForgotPasswordRequest(e, prefix, switchStepFnName) {
     window._authRecoveryState.identifier = identifier;
     if (btn) {
         btn.disabled = true;
-        btn.textContent = 'Sending request...';
+        btn.textContent = 'Sending...';
     }
 
     try {
@@ -749,42 +852,113 @@ async function handleForgotPasswordRequest(e, prefix, switchStepFnName) {
         if (res.ok && data.success) {
             window._authRecoveryState.requestSent = true;
             window._authRecoveryState.emailed = Boolean(data.emailed);
-            window._authRecoveryState.statusMessage = data.message || '';
-            showToast(data.emailed ? 'Reset code sent to your email!' : (data.message || 'Reset request logged.'), 'success');
+            showToast(data.message || 'Verification step ready', data.emailed ? 'success' : 'info');
             if (typeof window[switchStepFnName] === 'function') {
-                window[switchStepFnName](data.emailed ? 'code' : 'request');
+                window[switchStepFnName]('verify');
             }
         } else {
-            showToast(data.message || 'Could not log reset request', 'error');
+            showToast(data.message || 'Could not process request', 'error');
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = 'Send Reset Code';
+                btn.textContent = 'Submit Now';
             }
         }
     } catch (err) {
-        showToast('Connection error while sending request', 'error');
+        showToast('Connection error', 'error');
         if (btn) {
             btn.disabled = false;
-            btn.textContent = 'Send Reset Code';
+            btn.textContent = 'Submit Now';
+        }
+    }
+}
+
+async function resendForgotPasswordCode(prefix, switchStepFnName) {
+    const identifier = (window._authRecoveryState.identifier || '').trim();
+    if (!identifier) {
+        if (typeof window[switchStepFnName] === 'function') window[switchStepFnName]('request');
+        return;
+    }
+    try {
+        const res = await fetch('/api/auth/forgot-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier })
+        });
+        const data = await res.json();
+        showToast(data.emailed ? 'Verification code resent!' : (data.message || 'Reset request refreshed'), 'info');
+    } catch {
+        showToast('Could not resend code', 'error');
+    }
+}
+
+async function handleVerifyResetCodeSubmit(e, prefix, switchStepFnName) {
+    e.preventDefault();
+    const errEl = document.getElementById(`${prefix}-otp-error`);
+    const btn = document.getElementById(`${prefix}-btn-verify-submit`);
+    const code = getOtpCodeValue(prefix);
+    const identifier = (window._authRecoveryState.identifier || '').trim();
+
+    if (errEl) errEl.textContent = '';
+    if (code.length !== 6) {
+        if (errEl) errEl.textContent = 'Enter all 6 digits';
+        return;
+    }
+
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Verifying...';
+    }
+
+    try {
+        const res = await fetch('/api/auth/verify-reset-code', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier, resetCode: code })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            window._authRecoveryState.verifiedCode = code;
+            if (typeof window[switchStepFnName] === 'function') {
+                window[switchStepFnName]('reset');
+            }
+        } else {
+            if (errEl) errEl.textContent = data.message || 'Invalid verification code';
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Continue';
+            }
+        }
+    } catch {
+        if (errEl) errEl.textContent = 'Connection error';
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Continue';
         }
     }
 }
 
 async function handleResetPasswordSubmit(e, prefix, mode) {
     e.preventDefault();
-    const identifier = (document.getElementById(`${prefix}-reset-identifier`)?.value || '').trim();
-    const resetCode = (document.getElementById(`${prefix}-reset-code`)?.value || '').trim();
+    const identifier = (window._authRecoveryState.identifier || '').trim();
+    const resetCode = (window._authRecoveryState.verifiedCode || '').trim();
     const newPassword = document.getElementById(`${prefix}-reset-newpass`)?.value || '';
+    const confirmPassword = document.getElementById(`${prefix}-reset-confirmpass`)?.value || '';
+    const errEl = document.getElementById(`${prefix}-reset-error`);
     const btn = document.getElementById(`${prefix}-btn-reset-submit`);
 
-    if (!identifier || !resetCode || newPassword.trim().length < 4) {
-        showToast('Enter your account, reset code, and a password (4+ chars).', 'warning');
+    if (errEl) errEl.textContent = '';
+    if (newPassword.trim().length < 4) {
+        if (errEl) errEl.textContent = 'Password must be at least 4 characters';
+        return;
+    }
+    if (newPassword !== confirmPassword) {
+        if (errEl) errEl.textContent = 'Passwords do not match';
         return;
     }
 
     if (btn) {
         btn.disabled = true;
-        btn.textContent = 'Updating password...';
+        btn.textContent = 'Updating...';
     }
 
     try {
@@ -796,7 +970,7 @@ async function handleResetPasswordSubmit(e, prefix, mode) {
         const data = await res.json();
 
         if (res.ok && data.success) {
-            window._authRecoveryState = { step: 'request', identifier: '', requestSent: false };
+            window._authRecoveryState = { step: 'request', identifier: '', verifiedCode: '', requestSent: false };
             state.token = data.token;
             state.user = data.user;
             setPersistentSession(data.token, data.user);
@@ -815,45 +989,35 @@ async function handleResetPasswordSubmit(e, prefix, mode) {
                 setView(data.user.role === 'admin' ? 'admin' : 'library');
             }
         } else {
-            showToast(data.message || 'Invalid or expired reset code', 'error');
+            if (errEl) errEl.textContent = data.message || 'Invalid or expired code';
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = 'Update Password & Sign In';
+                btn.textContent = 'Continue';
             }
         }
     } catch (err) {
-        showToast('Connection error while updating password', 'error');
+        if (errEl) errEl.textContent = 'Connection error';
         if (btn) {
             btn.disabled = false;
-            btn.textContent = 'Update Password & Sign In';
+            btn.textContent = 'Continue';
         }
     }
 }
 
 function promptDownloadAuth(fileUrl, suggestedFileName, activityData) {
     window._pendingDownload = { fileUrl, suggestedFileName, activityData };
-    window._authRecoveryState = { step: 'request', identifier: '', requestSent: false };
+    window._authRecoveryState = { step: 'request', identifier: '', verifiedCode: '', requestSent: false };
     const bodyHtml = `
         <div class="auth-modal-shell">
-            <div class="auth-modal-hero">
-                <div class="auth-modal-badge">
-                    ${uiIcon('download', 24)}
-                </div>
-                <h3 class="auth-modal-title" id="dl-auth-heading">Sign In to Download PDF</h3>
-                <p class="auth-modal-desc" id="dl-auth-subcopy">
-                    Browsing is free for all visitors. Sign in or create a student account once to save exam papers to your device.
-                </p>
-            </div>
-
             <div class="auth-tabs" id="dl-auth-tabs">
-                <button type="button" id="dl-auth-tab-signin" class="auth-tab-btn active" onclick="switchDownloadAuthTab('signin')">Sign In</button>
-                <button type="button" id="dl-auth-tab-register" class="auth-tab-btn" onclick="switchDownloadAuthTab('register')">Create Account</button>
+                <button type="button" id="dl-auth-tab-signin" class="auth-tab-btn active" onclick="switchDownloadAuthTab('signin')">Log in</button>
+                <button type="button" id="dl-auth-tab-register" class="auth-tab-btn" onclick="switchDownloadAuthTab('register')">Sign up</button>
             </div>
 
             <div id="dl-auth-form-container"></div>
         </div>
     `;
-    showModal('Student Verification Required', bodyHtml);
+    showModal('Log in', bodyHtml);
     switchDownloadAuthTab('signin');
 }
 
@@ -861,25 +1025,11 @@ function switchDownloadAuthTab(tab) {
     const btnSignin = document.getElementById('dl-auth-tab-signin');
     const btnReg = document.getElementById('dl-auth-tab-register');
     const tabsWrap = document.getElementById('dl-auth-tabs');
-    const heading = document.getElementById('dl-auth-heading');
-    const subcopy = document.getElementById('dl-auth-subcopy');
     const container = document.getElementById('dl-auth-form-container');
     if (!container) return;
 
     if (tabsWrap) {
         tabsWrap.style.display = tab === 'forgot' ? 'none' : 'flex';
-    }
-    if (heading && subcopy) {
-        if (tab === 'forgot') {
-            heading.textContent = 'Forgot Your Password?';
-            subcopy.textContent = 'Request a 1-time reset code or recover access in seconds.';
-        } else if (tab === 'register') {
-            heading.textContent = 'Create Student Account';
-            subcopy.textContent = 'Register once to save official examination papers and track your practice streak.';
-        } else {
-            heading.textContent = 'Sign In to Download PDF';
-            subcopy.textContent = 'Browsing is free for all visitors. Sign in or create a student account once to save exam papers to your device.';
-        }
     }
 
     if (btnSignin && btnReg) {
@@ -898,44 +1048,45 @@ function switchDownloadAuthTab(tab) {
         container.innerHTML = `
             <form id="dl-signin-form" onsubmit="handleDownloadAuthSignIn(event)">
                 <div class="auth-form-group">
-                    <label for="dl-login-username">Email Address or Username</label>
-                    <input type="text" id="dl-login-username" autocomplete="username" required placeholder="student@example.com or username" autofocus>
+                    <label for="dl-login-username">Your Email</label>
+                    <input type="text" id="dl-login-username" autocomplete="username" required placeholder="name@example.com" autofocus>
                 </div>
                 ${renderPasswordFieldHtml({
                     id: 'dl-login-password',
                     label: 'Password',
-                    placeholder: 'Your password',
+                    placeholder: 'Enter password',
                     autocomplete: 'current-password',
-                    forgotOnClick: "setDownloadAuthRecovery('request')"
+                    forgotOnClick: "setDownloadAuthRecovery('request')",
+                    errorId: 'dl-signin-error'
                 })}
                 <button type="submit" class="btn-primary auth-submit-btn" id="btn-dl-signin-submit">
-                    Sign In &amp; Download PDF →
+                    Continue
                 </button>
             </form>
-            ${renderGoogleAuthBlockHtml()}
+            ${renderGoogleAuthBlockHtml(`Don't have an account? <button type="button" onclick="switchDownloadAuthTab('register')">Sign up</button>`)}
         `;
     } else {
         container.innerHTML = `
             <form id="dl-reg-form" onsubmit="handleDownloadAuthRegister(event)">
                 <div class="auth-form-group">
-                    <label for="dl-reg-identifier">Email Address or Username *</label>
-                    <input type="text" id="dl-reg-identifier" autocomplete="username" required placeholder="e.g. kidist@gmail.com or kidist" autofocus>
+                    <label for="dl-reg-identifier">Your Email or Username</label>
+                    <input type="text" id="dl-reg-identifier" autocomplete="username" required placeholder="name@example.com" autofocus>
                 </div>
                 ${renderPasswordFieldHtml({
                     id: 'dl-reg-password',
-                    label: 'Password *',
+                    label: 'Password',
                     placeholder: 'At least 4 characters',
                     autocomplete: 'new-password'
                 })}
                 <div class="auth-form-group">
-                    <label for="dl-reg-fullname">Full Name <span style="font-size: 11px; opacity: 0.7;">(Optional)</span></label>
-                    <input type="text" id="dl-reg-fullname" placeholder="e.g. Kidist Solomon">
+                    <label for="dl-reg-fullname">Full Name (optional)</label>
+                    <input type="text" id="dl-reg-fullname" placeholder="Kidist Solomon">
                 </div>
                 <button type="submit" class="btn-primary auth-submit-btn" id="btn-dl-reg-submit">
-                    Create Account &amp; Download PDF →
+                    Continue
                 </button>
             </form>
-            ${renderGoogleAuthBlockHtml()}
+            ${renderGoogleAuthBlockHtml(`Already have an account? <button type="button" onclick="switchDownloadAuthTab('signin')">Log in</button>`)}
         `;
     }
 }
@@ -944,10 +1095,14 @@ async function handleDownloadAuthSignIn(e) {
     e.preventDefault();
     const btn = document.getElementById('btn-dl-signin-submit');
     const username = document.getElementById('dl-login-username').value.trim();
-    const password = document.getElementById('dl-login-password').value;
+    const passInput = document.getElementById('dl-login-password');
+    const errorEl = document.getElementById('dl-signin-error');
+    const password = passInput.value;
 
+    if (errorEl) errorEl.textContent = '';
+    passInput.classList.remove('auth-input-error');
     btn.disabled = true;
-    btn.innerHTML = 'Signing in...';
+    btn.textContent = 'Signing in...';
 
     try {
         const res = await fetch('/api/auth/login', {
@@ -972,14 +1127,16 @@ async function handleDownloadAuthSignIn(e) {
                 downloadExamPaper(fileUrl, suggestedFileName, activityData);
             }
         } else {
-            showToast(data.message || 'Login failed', 'error');
+            const msg = data.message || 'Wrong password';
+            if (errorEl) errorEl.textContent = msg;
+            passInput.classList.add('auth-input-error');
             btn.disabled = false;
-            btn.innerHTML = 'Sign In & Download PDF →';
+            btn.textContent = 'Continue';
         }
     } catch (err) {
-        showToast('Connection error during login', 'error');
+        if (errorEl) errorEl.textContent = 'Connection error';
         btn.disabled = false;
-        btn.innerHTML = 'Sign In & Download PDF →';
+        btn.textContent = 'Continue';
     }
 }
 
@@ -1025,12 +1182,12 @@ async function handleDownloadAuthRegister(e) {
         } else {
             showToast(data.message || 'Registration failed', 'error');
             btn.disabled = false;
-            btn.innerHTML = 'Create Account & Download PDF →';
+            btn.textContent = 'Create account';
         }
     } catch (err) {
         showToast('Connection error during registration', 'error');
         btn.disabled = false;
-        btn.innerHTML = 'Create Account & Download PDF →';
+        btn.textContent = 'Create account';
     }
 }
 
@@ -4266,50 +4423,21 @@ function showLiquidLoadingTransition(title = 'Powering up...', subtitle = 'Prepa
 
 function showLoginView(activeTab = 'signin') {
     const isForgot = activeTab === 'forgot';
-    const headingText = isForgot
-        ? 'Reset Your Password'
-        : (activeTab === 'signin' ? 'Welcome Back!' : 'Create Student Account');
-    const subText = isForgot
-        ? 'Recover access with a 1-time reset code or Google sign-in'
-        : (activeTab === 'signin'
-            ? 'Your exams, streak, and revision notes are waiting'
-            : 'Join Grades 9–12 secondary school exam archive');
 
     app.innerHTML = `
-        <div class="auth-wrapper" style="max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; width: 100%; box-sizing: border-box;">
-            <!-- Header Banner -->
-            <div class="auth-hero-banner">
-                <div class="auth-hero-glow"></div>
-                <div class="auth-hero-icon">
-                    ${uiIcon('book', 26)}
-                </div>
-                <h2 class="auth-hero-title">Catholic Past Exam Library</h2>
-                <p class="auth-hero-subtitle">BLESSED G/MICHAEL · GRADES 9–12 ARCHIVE</p>
-            </div>
-
-            <!-- Sheet Card with Inputs -->
-            <div class="auth-sheet-card auth-modal-shell">
-                <div style="text-align: center; margin-bottom: 18px;">
-                    <h3 style="font-size: 21px; font-weight: 800; color: var(--text-main); margin: 0 0 6px 0;">
-                        ${headingText}
-                    </h3>
-                    <p style="font-size: 13px; color: var(--text-muted); margin: 0;">
-                        ${subText}
-                    </p>
-                </div>
-
-                ${!isForgot ? `
-                <div class="auth-tabs" style="margin-bottom: 20px;">
+        <div class="auth-wrapper" style="max-width: 410px; margin: 0 auto; display: flex; flex-direction: column; width: 100%; box-sizing: border-box;">
+            <div class="auth-sheet-card auth-modal-shell" style="padding: 26px 26px 24px;">
+                ${isForgot ? '' : `
+                <div class="auth-tabs" style="margin-bottom: 22px;">
                     <button type="button" class="auth-tab-btn ${activeTab === 'signin' ? 'active' : ''}" 
                             onclick="showLoginView('signin')">
-                        Sign In
+                        Log in
                     </button>
                     <button type="button" class="auth-tab-btn ${activeTab === 'register' ? 'active' : ''}" 
                             onclick="showLoginView('register')">
-                        Create Account
+                        Sign up
                     </button>
-                </div>
-                ` : ''}
+                </div>`}
 
                 ${isForgot ? renderForgotPasswordViewHtml({
                     prefix: 'portal',
@@ -4319,48 +4447,53 @@ function showLoginView(activeTab = 'signin') {
                 }) : (activeTab === 'signin' ? `
                     <form id="signin-form" onsubmit="handleSignIn(event)">
                         <div class="auth-form-group">
-                            <label for="login-username">Email Address or Username</label>
-                            <input type="text" id="login-username" autocomplete="username" required placeholder="student@example.com or username" autofocus>
+                            <label for="login-username">Your Email</label>
+                            <input type="text" id="login-username" autocomplete="username" required placeholder="name@example.com" autofocus>
                         </div>
 
                         ${renderPasswordFieldHtml({
                             id: 'login-password',
                             label: 'Password',
-                            placeholder: 'Your password',
+                            placeholder: 'Enter password',
                             autocomplete: 'current-password',
-                            forgotOnClick: "setPortalAuthRecovery('request')"
+                            forgotOnClick: "setPortalAuthRecovery('request')",
+                            errorId: 'portal-signin-error'
                         })}
 
                         <button type="submit" class="btn-primary auth-submit-btn" id="btn-login-submit">
-                            Sign In to Library →
+                            Continue
                         </button>
                     </form>
                 ` : `
                     <form id="register-form" onsubmit="handleRegister(event)">
                         <div class="auth-form-group">
-                            <label for="reg-identifier">Email Address or Username *</label>
-                            <input type="text" id="reg-identifier" autocomplete="username" required placeholder="student@example.com or pick username" autofocus>
+                            <label for="reg-identifier">Your Email or Username</label>
+                            <input type="text" id="reg-identifier" autocomplete="username" required placeholder="name@example.com" autofocus>
                         </div>
 
                         ${renderPasswordFieldHtml({
                             id: 'reg-password',
-                            label: 'Password *',
+                            label: 'Password',
                             placeholder: 'At least 4 characters',
                             autocomplete: 'new-password'
                         })}
 
                         <div class="auth-form-group">
-                            <label for="reg-fullname">Full Name <span style="font-size: 11px; opacity: 0.7;">(Optional)</span></label>
-                            <input type="text" id="reg-fullname" placeholder="e.g. Kidist Solomon">
+                            <label for="reg-fullname">Full Name (optional)</label>
+                            <input type="text" id="reg-fullname" placeholder="Kidist Solomon">
                         </div>
 
                         <button type="submit" class="btn-primary auth-submit-btn" id="btn-reg-submit">
-                            Create Account &amp; Continue →
+                            Continue
                         </button>
                     </form>
                 `)}
 
-                ${renderGoogleAuthBlockHtml()}
+                ${isForgot ? '' : renderGoogleAuthBlockHtml(
+                    activeTab === 'signin'
+                        ? `Don't have an account? <button type="button" onclick="showLoginView('register')">Sign up</button>`
+                        : `Already have an account? <button type="button" onclick="showLoginView('signin')">Log in</button>`
+                )}
             </div>
         </div>
     `;
@@ -4370,10 +4503,14 @@ async function handleSignIn(e) {
     e.preventDefault();
     const btn = document.getElementById('btn-login-submit');
     const username = document.getElementById('login-username').value.trim();
-    const password = document.getElementById('login-password').value;
+    const passInput = document.getElementById('login-password');
+    const errorEl = document.getElementById('portal-signin-error');
+    const password = passInput.value;
 
+    if (errorEl) errorEl.textContent = '';
+    passInput.classList.remove('auth-input-error');
     btn.disabled = true;
-    btn.innerHTML = 'Signing in...';
+    btn.textContent = 'Signing in...';
 
     try {
         const res = await fetch('/api/auth/login', {
@@ -4388,8 +4525,7 @@ async function handleSignIn(e) {
             state.user = data.user;
             setPersistentSession(data.token, data.user);
 
-            // Frosted Liquid Glass Loading Transition (Inspired by Flutter Reel)
-            await showLiquidLoadingTransition('Authenticating Student...', `Welcome back, ${data.user.fullName || data.user.username}! Powering up study streak`, 800);
+            await showLiquidLoadingTransition('Authenticating Student...', `Welcome back, ${data.user.fullName || data.user.username}!`, 800);
 
             showToast(`Welcome back, ${data.user.fullName || data.user.username}!`, 'success');
             broadcastStatsUpdate('activity_updated');
@@ -4400,14 +4536,16 @@ async function handleSignIn(e) {
                 setView('library');
             }
         } else {
-            showToast(data.message || 'Login failed. Please check your credentials.', 'error');
+            const msg = data.message || 'Wrong password';
+            if (errorEl) errorEl.textContent = msg;
+            passInput.classList.add('auth-input-error');
             btn.disabled = false;
-            btn.innerHTML = 'Sign In to Portal →';
+            btn.textContent = 'Continue';
         }
     } catch (err) {
-        showToast('Connection error. Please try again.', 'error');
+        if (errorEl) errorEl.textContent = 'Connection error';
         btn.disabled = false;
-        btn.innerHTML = 'Sign In to Portal →';
+        btn.textContent = 'Continue';
     }
 }
 
@@ -4447,12 +4585,12 @@ async function handleRegister(e) {
         } else {
             showToast(data.message || 'Registration failed.', 'error');
             btn.disabled = false;
-            btn.innerHTML = 'Create Account & Continue →';
+            btn.textContent = 'Create account';
         }
     } catch (err) {
         showToast('Network error during registration.', 'error');
         btn.disabled = false;
-        btn.innerHTML = 'Create Account & Continue →';
+        btn.textContent = 'Create account';
     }
 }
 
