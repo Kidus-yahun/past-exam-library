@@ -646,18 +646,16 @@ function renderGoogleAuthBlockHtml() {
 function renderForgotPasswordViewHtml({ prefix, mode, backOnClick, switchStepOnClick }) {
     const step = window._authRecoveryState.step || 'request';
     const prefillId = escapeQuotes(window._authRecoveryState.identifier || '');
-    const tgText = encodeURIComponent(
-        window._authRecoveryState.identifier
-            ? `Hi! I forgot my Past Exam Library password for account: ${window._authRecoveryState.identifier}`
-            : 'Hi! I forgot my Past Exam Library password and need a reset code.'
-    );
-    const tgHelpUrl = `https://t.me/BGMCS1236?text=${tgText}`;
+    const emailDelivered = Boolean(window._authRecoveryState.emailed);
 
     if (step === 'code') {
+        const codeHint = emailDelivered
+            ? 'We sent a 1-time reset code to your email (looks like <strong>PEL-XXXX-XXXX</strong>). Enter it below with your new password.'
+            : 'Enter your 1-time reset code (looks like <strong>PEL-XXXX-XXXX</strong>) and choose a new password.';
         return `
             <div class="auth-recovery-box">
                 <p class="auth-recovery-title">Enter Your Reset Code</p>
-                <p class="auth-recovery-copy">Enter the 1-time recovery code from an admin (looks like <strong>PEL-XXXX-XXXX</strong>) and choose a new password.</p>
+                <p class="auth-recovery-copy">${codeHint}</p>
             </div>
             <form onsubmit="handleResetPasswordSubmit(event, '${prefix}', '${mode}')">
                 <div class="auth-form-group">
@@ -675,23 +673,23 @@ function renderForgotPasswordViewHtml({ prefix, mode, backOnClick, switchStepOnC
                     autocomplete: 'new-password'
                 })}
                 <button type="submit" class="btn-primary auth-submit-btn" id="${prefix}-btn-reset-submit">
-                    Update Password & Sign In
+                    Update Password &amp; Sign In
                 </button>
             </form>
             <div class="auth-inline-actions">
                 <button type="button" class="auth-text-action" onclick="${backOnClick}">← Back to Sign In</button>
-                <button type="button" class="auth-text-action" onclick="${switchStepOnClick}('request')">Need a reset code?</button>
+                <button type="button" class="auth-text-action" onclick="${switchStepOnClick}('request')">Resend Reset Code</button>
             </div>
         `;
     }
 
     return `
         <div class="auth-recovery-box">
-            <p class="auth-recovery-title">${window._authRecoveryState.requestSent ? 'Reset Request Logged' : 'Recover Your Student Account'}</p>
+            <p class="auth-recovery-title">${window._authRecoveryState.requestSent ? 'Reset Request Received' : 'Reset Your Password'}</p>
             <p class="auth-recovery-copy">
                 ${window._authRecoveryState.requestSent
-                    ? 'Our team can now see your request. Message <strong>@BGMCS1236</strong> for your 1-time reset code, then tap <strong>I Have a Reset Code</strong> below.'
-                    : 'Enter your email or username to notify the library admin team, or sign in with Google if you registered using Google.'}
+                    ? (window._authRecoveryState.statusMessage || 'Your reset request is saved. Enter your reset code below or sign in with Google if your account is linked.')
+                    : 'Enter your registered email address or username to receive a 1-time reset code.'}
             </p>
         </div>
         <form onsubmit="handleForgotPasswordRequest(event, '${prefix}', '${switchStepOnClick}')">
@@ -700,12 +698,9 @@ function renderForgotPasswordViewHtml({ prefix, mode, backOnClick, switchStepOnC
                 <input type="text" id="${prefix}-forgot-identifier" value="${prefillId}" autocomplete="username" required placeholder="student@example.com or username" autofocus>
             </div>
             <button type="submit" class="btn-primary auth-submit-btn" id="${prefix}-btn-forgot-submit">
-                ${window._authRecoveryState.requestSent ? 'Send Request Again' : 'Request Password Reset'}
+                ${window._authRecoveryState.requestSent ? 'Send Reset Code Again' : 'Send Reset Code'}
             </button>
         </form>
-        <a href="${tgHelpUrl}" target="_blank" rel="noopener noreferrer" class="auth-telegram-help">
-            ${uiIcon('send', 15)} Ask Admin on Telegram (@BGMCS1236)
-        </a>
         <div class="auth-inline-actions">
             <button type="button" class="auth-text-action" onclick="${backOnClick}">← Back to Sign In</button>
             <button type="button" class="auth-text-action" onclick="${switchStepOnClick}('code')">I already have a Reset Code →</button>
@@ -753,22 +748,24 @@ async function handleForgotPasswordRequest(e, prefix, switchStepFnName) {
         const data = await res.json();
         if (res.ok && data.success) {
             window._authRecoveryState.requestSent = true;
-            showToast('Reset request logged! Get your code from @BGMCS1236.', 'success');
+            window._authRecoveryState.emailed = Boolean(data.emailed);
+            window._authRecoveryState.statusMessage = data.message || '';
+            showToast(data.emailed ? 'Reset code sent to your email!' : (data.message || 'Reset request logged.'), 'success');
             if (typeof window[switchStepFnName] === 'function') {
-                window[switchStepFnName]('request');
+                window[switchStepFnName](data.emailed ? 'code' : 'request');
             }
         } else {
             showToast(data.message || 'Could not log reset request', 'error');
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = 'Request Password Reset';
+                btn.textContent = 'Send Reset Code';
             }
         }
     } catch (err) {
         showToast('Connection error while sending request', 'error');
         if (btn) {
             btn.disabled = false;
-            btn.textContent = 'Request Password Reset';
+            btn.textContent = 'Send Reset Code';
         }
     }
 }

@@ -1,7 +1,7 @@
 // sw.js - Service Worker for Past Exam Library (Blessed G/Michael Catholic Secondary School)
 // Provides 100% offline practice, low-data caching, and fast PDF study access
 
-const CACHE_VERSION = 'v5.1.6';
+const CACHE_VERSION = 'v5.1.7';
 const STATIC_CACHE = `past-exam-static-${CACHE_VERSION}`;
 const API_CACHE = `past-exam-api-${CACHE_VERSION}`;
 const PDF_CACHE = `past-exam-pdf-${CACHE_VERSION}`;
@@ -9,8 +9,8 @@ const PDF_CACHE = `past-exam-pdf-${CACHE_VERSION}`;
 const CORE_ASSETS = [
     '/',
     '/index.html',
-    '/style.css?v=5.1.5',
-    '/script.js?v=5.1.5',
+    '/style.css?v=5.1.6',
+    '/script.js?v=5.1.6',
     '/manifest.json?v=4.4.0',
     '/icons/icon-192.png',
     '/icons/icon-512.png',
