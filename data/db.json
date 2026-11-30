@@ -30308,5 +30308,29 @@
       "points": 1
     }
   ],
-  "activityLogs": []
+  "activityLogs": [
+    {
+      "id": "act_1795809064452_qcdmh",
+      "type": "preview",
+      "userId": null,
+      "username": "student",
+      "fullName": "Student",
+      "role": "student",
+      "grade": "Grade12",
+      "subject": "Biology",
+      "semester": "Pretest",
+      "examType": "Pretest1",
+      "examTitle": "Grade12 Biology Pre-test 1 (Part 1)",
+      "filePath": "/exams/Grade12/pretest/Biology_Part1.pdf",
+      "score": null,
+      "totalQuestions": null,
+      "percentage": null,
+      "durationSeconds": null,
+      "mode": null,
+      "details": "Previewed exam PDF online",
+      "ip": "::1",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36 Antigravity/2.34.0",
+      "timestamp": "2026-11-27T19:51:04.452Z"
+    }
+  ]
 }

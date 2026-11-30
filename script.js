@@ -7029,14 +7029,9 @@ async function showPracticeExamTypeCatalog(gradeId, pushHistory = true) {
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to the website home page where you choose your grade">
-                    ${uiIcon('home', 14)} Back to Grades (Home)
-                </button>
-                <button class="back-button" onclick="showPracticeGradeCatalog()" style="margin: 0;">
-                    ← Back to practice grades
-                </button>
-            </div>
+            <button class="back-button" onclick="showPracticeGradeCatalog()" style="margin: 0;">
+                ← Back to practice grades
+            </button>
             <div class="breadcrumb-trail">
                 <span class="clickable" onclick="showLibraryHome()">Grades</span>
                 <span>/</span>
@@ -7162,14 +7157,9 @@ async function showPracticeSubjectCatalog(gradeId, examType = 'All', pushHistory
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to the website home page where you choose your grade">
-                    ${uiIcon('home', 14)} Back to Grades (Home)
-                </button>
-                <button class="back-button" onclick="showPracticeExamTypeCatalog('${gradeId}')" style="margin: 0;">
-                    ← Back to exam types
-                </button>
-            </div>
+            <button class="back-button" onclick="showPracticeExamTypeCatalog('${gradeId}')" style="margin: 0;">
+                ← Back to exam types
+            </button>
             <div class="breadcrumb-trail">
                 <span class="clickable" onclick="showLibraryHome()">Grades</span>
                 <span>/</span>
@@ -7582,14 +7572,9 @@ function showSemester(gradeId, semester, pushHistory = true) {
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to the website home page where you choose your grade">
-                    ${uiIcon('home', 14)} Back to Grades (Home)
-                </button>
-                <button class="back-button" onclick="showGrade('${gradeId}')" style="margin: 0;">
-                    ← Back to ${gradeId}
-                </button>
-            </div>
+            <button class="back-button" onclick="showGrade('${gradeId}')" style="margin: 0;">
+                ← Back to ${gradeId}
+            </button>
             <div class="breadcrumb-trail">
                 <span class="clickable" onclick="showLibraryHome()">Grades</span>
                 <span>/</span>
@@ -7644,14 +7629,9 @@ function showExamType(gradeId, semester, examType, pushHistory = true) {
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to the website home page where you choose your grade">
-                    ${uiIcon('home', 14)} Back to Grades (Home)
-                </button>
-                <button class="back-button" onclick="showSemester('${gradeId}', '${semester}')" style="margin: 0;">
-                    ← Back to ${semester}
-                </button>
-            </div>
+            <button class="back-button" onclick="showSemester('${gradeId}', '${semester}')" style="margin: 0;">
+                ← Back to ${semester}
+            </button>
             <div class="breadcrumb-trail">
                 <span class="clickable" onclick="showLibraryHome()">Grades</span>
                 <span>/</span>
@@ -7694,14 +7674,9 @@ function showNationalExamCategory(category, pushHistory = true) {
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to the website home page where you choose your grade">
-                    ${uiIcon('home', 14)} Back to Grades (Home)
-                </button>
-                <button class="back-button" onclick="showGrade('Grade12')" style="margin: 0;">
-                    ← Back to Grade 12
-                </button>
-            </div>
+            <button class="back-button" onclick="showGrade('Grade12')" style="margin: 0;">
+                ← Back to Grade 12
+            </button>
             <div class="breadcrumb-trail">
                 <span class="clickable" onclick="showLibraryHome()">Grades</span>
                 <span>/</span>
@@ -7777,14 +7752,9 @@ function showPretestParts(grade, subject, pushHistory = true) {
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to Grades">
-                    ${uiIcon('home', 14)} Back to Grades
-                </button>
-                <button class="back-button" onclick="showNationalExamCategory('Pretest')" style="margin: 0;">
-                    ← Back to Subjects
-                </button>
-            </div>
+            <button class="back-button" onclick="showNationalModelOrPretest('${category}')" style="margin: 0;">
+                ← Back to Subjects
+            </button>
             <div class="breadcrumb-trail">
                 <span class="clickable" onclick="showLibraryHome()">Grades</span>
                 <span>/</span>
@@ -8082,14 +8052,9 @@ async function showExamHub(grade, semester, examType, subject, filePath, examTit
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to the website home page where you choose your grade">
-                    ${uiIcon('home', 14)} Back to Grades (Home)
-                </button>
-                <button class="back-button" onclick="window._lastBackFn ? window._lastBackFn() : showLibraryHome()" style="margin: 0;">
-                    ← Back to subjects
-                </button>
-            </div>
+            <button class="back-button" onclick="window._lastBackFn ? window._lastBackFn() : showLibraryHome()" style="margin: 0;">
+                ← Back to subjects
+            </button>
             <div class="breadcrumb-trail">
                 <span class="clickable" onclick="showLibraryHome()">Grades</span>
                 <span>/</span>
@@ -8884,14 +8849,9 @@ function renderExamNotFound(title, subtitle, grade, semester, examType, subject,
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to the website home page where you choose your grade">
-                    ${uiIcon('home', 14)} Back to Grades (Home)
-                </button>
-                <button class="back-button" onclick="window._lastBackFn ? window._lastBackFn() : showLibraryHome()" style="margin: 0;">
-                    ← Back to papers
-                </button>
-            </div>
+            <button class="back-button" onclick="window._lastBackFn ? window._lastBackFn() : showLibraryHome()" style="margin: 0;">
+                ← Back to papers
+            </button>
         </div>
 
         <div class="exam-message" style="margin-top: 10px;">
@@ -8984,14 +8944,9 @@ function renderExamViewer(title, subtitle, fileUrl, onBackFn, pushHistory = true
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to the website home page where you choose your grade">
-                    ${uiIcon('home', 14)} Back to Grades (Home)
-                </button>
-                <button class="back-button" onclick="window._lastBackFn ? window._lastBackFn() : showLibraryHome()" style="margin: 0;">
-                    ← Back to papers
-                </button>
-            </div>
+            <button class="back-button" onclick="window._lastBackFn ? window._lastBackFn() : showLibraryHome()" style="margin: 0;">
+                ← Back to papers
+            </button>
         </div>
 
         <div class="exam-viewer-container">
@@ -10398,14 +10353,9 @@ function showFormulaSubjects(gradeId, pushHistory = true) {
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to the website home page where you choose your grade">
-                    ${uiIcon('home', 14)} Back to Grades (Home)
-                </button>
-                <button class="back-button" onclick="showFormulaGrades()" style="margin: 0;">
-                    ← Back to Formula Grades
-                </button>
-            </div>
+            <button class="back-button" onclick="showFormulaGrades()" style="margin: 0;">
+                ← Back to Formula Grades
+            </button>
             <div class="breadcrumb-trail">
                 <span class="clickable" onclick="showLibraryHome()">Home</span>
                 <span>/</span>
@@ -10480,14 +10430,9 @@ function showFormulaSheet(gradeId, subjectId = 'math', searchQuery = '', activeT
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <button class="back-button back-button-home" onclick="showLibraryHome()" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;" title="Go back to the website home page where you choose your grade">
-                    ${uiIcon('home', 14)} Back to Grades (Home)
-                </button>
-                <button class="back-button" onclick="showFormulaSubjects('${gradeId}')" style="margin: 0;">
-                    ← Back to Grade ${gradeNum} Subjects
-                </button>
-            </div>
+            <button class="back-button" onclick="showFormulaSubjects('${gradeId}')" style="margin: 0;">
+                ← Back to Grade ${gradeNum} Subjects
+            </button>
             <div class="breadcrumb-trail">
                 <span class="clickable" onclick="showLibraryHome()">Home</span>
                 <span>/</span>
