@@ -131,6 +131,8 @@ const workerConfig = {
     name: CF_WORKER_NAME,
     compatibilityDate: '2026-09-21',
     compatibilityFlags: ['nodejs_compat'],
+    workersDev: true,
+    previewUrls: true,
     observability: {
         enabled: true
     },

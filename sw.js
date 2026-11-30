@@ -1,7 +1,7 @@
 // sw.js - Service Worker for Past Exam Library (Blessed G/Michael Catholic Secondary School)
 // Provides 100% offline practice, low-data caching, and fast PDF study access
 
-const CACHE_VERSION = 'v5.1.4';
+const CACHE_VERSION = 'v5.1.5';
 const STATIC_CACHE = `past-exam-static-${CACHE_VERSION}`;
 const API_CACHE = `past-exam-api-${CACHE_VERSION}`;
 const PDF_CACHE = `past-exam-pdf-${CACHE_VERSION}`;
@@ -9,12 +9,9 @@ const PDF_CACHE = `past-exam-pdf-${CACHE_VERSION}`;
 const CORE_ASSETS = [
     '/',
     '/index.html',
-    '/style.css',
-    '/style.css?v=5.0.0',
-    '/script.js',
-    '/script.js?v=5.0.0',
-    '/manifest.json',
-    '/manifest.json?v=5.0.0',
+    '/style.css?v=5.1.4',
+    '/script.js?v=5.1.4',
+    '/manifest.json?v=4.4.0',
     '/icons/icon-192.png',
     '/icons/icon-512.png',
     '/icons/icon-maskable-192.png',
@@ -22,6 +19,13 @@ const CORE_ASSETS = [
     '/icons/apple-touch-icon.png',
     '/icons/favicon-96x96.png',
     'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'
+];
+
+const PUBLIC_CACHEABLE_API_PATHS = [
+    '/api/categories',
+    '/api/exams',
+    '/api/practice',
+    '/api/health'
 ];
 
 // 1. Install Event: Cache Core Application Shell
@@ -67,11 +71,11 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // A. API Requests (/api/practice, /api/categories, /api/exams)
-    // Strategy: Stale-While-Revalidate (Instant response from cache, background refresh when online)
+    // A. Public Catalog API Requests (/api/categories, /api/exams, /api/practice, /api/health)
+    // Strategy: Stale-While-Revalidate; never cache private, authenticated, admin, or student-specific endpoints
     if (url.pathname.startsWith('/api/')) {
-        // Do not cache sensitive auth checks, sessions, or profile mutations
-        if (url.pathname.includes('/auth/')) {
+        const isPublicCatalogApi = PUBLIC_CACHEABLE_API_PATHS.includes(url.pathname) && !req.headers.has('Authorization');
+        if (!isPublicCatalogApi) {
             return;
         }
 
@@ -146,7 +150,7 @@ self.addEventListener('fetch', (event) => {
                 return caches.match(req).then((cached) => {
                     if (cached) return cached;
                     if (req.mode === 'navigate') {
-                        return caches.match('/index.html') || caches.match('/');
+                        return caches.match('/index.html').then((cachedIndex) => cachedIndex || caches.match('/'));
                     }
                 });
             })
@@ -165,7 +169,7 @@ self.addEventListener('fetch', (event) => {
                 return networkResponse;
             }).catch(() => {
                 if (req.mode === 'navigate') {
-                    return caches.match('/index.html') || caches.match('/');
+                    return caches.match('/index.html').then((cachedIndex) => cachedIndex || caches.match('/'));
                 }
             });
 
