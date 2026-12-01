@@ -512,7 +512,65 @@ app.post('/api/auth/register', rateLimitAuth, async (req, res) => {
     }
 });
 
-// Log Student Forgot Password Request
+function escapeEmailHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+async function sendResetCodeEmail(user, resetCode) {
+    const recipientEmail = String(user?.email || '').trim();
+    if (!recipientEmail || !recipientEmail.includes('@') || recipientEmail.endsWith('@student.library')) {
+        return { sent: false, reason: 'no_real_email' };
+    }
+
+    const displayName = user.fullName || user.username || 'Student';
+    const safeName = escapeEmailHtml(displayName);
+    const subject = 'Your Past Exam Library Password Reset Code';
+    const textBody = `Hello ${displayName},\n\nYour 1-time Past Exam Library password reset code is:\n\n${resetCode}\n\nEnter this code on the reset screen to set a new password. It expires in 24–48 hours and can be used once.\n\nIf you did not request this, you can safely ignore this email.`;
+    const htmlBody = `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0f172a;color:#f8fafc;border-radius:14px;"><h2 style="margin:0 0 12px;font-size:20px;color:#ffffff;">Past Exam Library</h2><p style="margin:0 0 16px;color:#cbd5e1;font-size:14px;">Hello ${safeName}, here is your 1-time password reset code:</p><div style="background:#1e293b;border:1px solid #4f46e5;border-radius:10px;padding:16px;text-align:center;font-family:monospace;font-size:22px;font-weight:700;letter-spacing:2px;color:#a5b4fc;margin-bottom:16px;">${resetCode}</div><p style="margin:0;color:#94a3b8;font-size:12.5px;">This code is valid for 24–48 hours and automatically expires once used. If you did not request this, you can ignore this email.</p></div>`;
+
+    const brevoKey = String(process.env.BREVO_API_KEY || '').trim();
+    const senderEmail = String(process.env.EMAIL_FROM || '').trim();
+    if (brevoKey && senderEmail) {
+        const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: { 'api-key': brevoKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                sender: { name: 'Past Exam Library', email: senderEmail },
+                to: [{ email: recipientEmail, name: displayName }],
+                subject,
+                textContent: textBody,
+                htmlContent: htmlBody
+            })
+        });
+        if (res.ok) return { sent: true, provider: 'brevo' };
+        console.error('[Brevo email error]:', res.status);
+    }
+
+    const resendKey = String(process.env.RESEND_API_KEY || '').trim();
+    if (resendKey) {
+        const res = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                from: senderEmail ? `Past Exam Library <${senderEmail}>` : 'Past Exam Library <onboarding@resend.dev>',
+                to: [recipientEmail],
+                subject,
+                text: textBody,
+                html: htmlBody
+            })
+        });
+        if (res.ok) return { sent: true, provider: 'resend' };
+        console.error('[Resend email error]:', res.status);
+    }
+
+    return { sent: false, reason: 'provider_not_configured' };
+}
+
+// Log Student Forgot Password Request & Send 6-Digit Reset Code if Email Provider Configured
 app.post('/api/auth/forgot-password', rateLimitAuth, async (req, res) => {
     try {
         const identifier = String(req.body?.identifier || req.body?.email || req.body?.username || '').trim();
@@ -520,18 +578,31 @@ app.post('/api/auth/forgot-password', rateLimitAuth, async (req, res) => {
             return res.status(400).json({ success: false, message: 'Please enter your email address or username' });
         }
         const user = (await db.findUserByUsernameAsync(identifier)) || (await db.findUserByEmailAsync(identifier));
+        let emailResult = { sent: false };
         if (user && user.role !== 'admin') {
+            const resetCode = generatePasswordResetCode(user, 0);
+            emailResult = await sendResetCodeEmail(user, resetCode);
             db.addActivityLog({
                 type: 'password_reset',
                 userId: user.id,
                 username: user.username,
                 fullName: user.fullName || user.username,
-                details: 'Student requested password reset assistance'
+                details: emailResult.sent
+                    ? `Sent 1-time reset code email via ${emailResult.provider}`
+                    : 'Student requested password reset'
             });
         }
+        const hasProvider = Boolean(
+            (String(process.env.BREVO_API_KEY || '').trim() && String(process.env.EMAIL_FROM || '').trim()) ||
+            String(process.env.RESEND_API_KEY || '').trim()
+        );
         res.json({
             success: true,
-            message: 'Reset request logged! Get your 1-time reset code from an admin (@BGMCS1236) or use Continue with Google if you linked Google.'
+            emailed: Boolean(emailResult.sent),
+            emailConfigured: hasProvider,
+            message: emailResult.sent
+                ? 'If that email is registered, a 6-digit verification code has been sent.'
+                : 'Reset request recorded. Enter your 6-digit verification code to continue.'
         });
     } catch (err) {
         console.error('Forgot password error:', err);
