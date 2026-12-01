@@ -70,6 +70,8 @@ public class MainActivity extends AppCompatActivity {
 
     private int currentCandidateIndex = 0;
     private String currentAppUrl = DEFAULT_PRIMARY_URL;
+    private boolean pageLoadHadError = false;
+    private boolean triedCacheFallback = false;
     private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -123,6 +125,9 @@ public class MainActivity extends AppCompatActivity {
         btnRetry = findViewById(R.id.btn_retry);
 
         btnRetry.setOnClickListener(v -> {
+            pageLoadHadError = false;
+            triedCacheFallback = false;
+            webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
             offlineContainer.setVisibility(View.GONE);
             webView.setVisibility(View.VISIBLE);
             currentCandidateIndex = 0;
@@ -220,6 +225,7 @@ public class MainActivity extends AppCompatActivity {
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setConnectTimeout(4000);
                 conn.setReadTimeout(4000);
+                conn.setUseCaches(false);
                 conn.setRequestMethod("GET");
                 if (conn.getResponseCode() == 200) {
                     StringBuilder sb = new StringBuilder();
@@ -238,9 +244,15 @@ public class MainActivity extends AppCompatActivity {
                     mainHandler.post(() -> {
                         String prevPrimary = candidateUrls.isEmpty() ? "" : candidateUrls.get(0);
                         parseConfigJson(rawJson);
-                        String newPrimary = candidateUrls.isEmpty() ? "" : candidateUrls.get(0);
-                        if (!newPrimary.isEmpty() && !newPrimary.equals(prevPrimary)) {
+                        if (currentCandidateIndex >= candidateUrls.size()) {
                             currentCandidateIndex = 0;
+                        }
+                        String newPrimary = candidateUrls.isEmpty() ? "" : candidateUrls.get(0);
+                        if (!newPrimary.isEmpty() && (!newPrimary.equals(prevPrimary) || offlineContainer.getVisibility() == View.VISIBLE)) {
+                            currentCandidateIndex = 0;
+                            triedCacheFallback = false;
+                            pageLoadHadError = false;
+                            webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
                             offlineContainer.setVisibility(View.GONE);
                             webView.setVisibility(View.VISIBLE);
                             loadAppUrl();
@@ -296,7 +308,15 @@ public class MainActivity extends AppCompatActivity {
             currentCandidateIndex = 0;
         }
         currentAppUrl = candidateUrls.get(currentCandidateIndex);
+        pageLoadHadError = false;
         webView.loadUrl(currentAppUrl);
+    }
+
+    private boolean urlsEquivalent(String a, String b) {
+        if (a == null || b == null) return false;
+        String normA = a.endsWith("/") ? a.substring(0, a.length() - 1) : a;
+        String normB = b.endsWith("/") ? b.substring(0, b.length() - 1) : b;
+        return normA.equalsIgnoreCase(normB);
     }
 
     private boolean isAllowedAppHost(String host) {
@@ -312,10 +332,22 @@ public class MainActivity extends AppCompatActivity {
     private void tryNextFallbackOrShowOffline() {
         if (currentCandidateIndex + 1 < candidateUrls.size()) {
             currentCandidateIndex++;
+            triedCacheFallback = false;
+            webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
             loadAppUrl();
+        } else if (!triedCacheFallback && !candidateUrls.isEmpty()) {
+            // Try loading previously cached PWA assets/pages when network fails or is too slow
+            triedCacheFallback = true;
+            currentCandidateIndex = 0;
+            currentAppUrl = candidateUrls.get(0);
+            pageLoadHadError = false;
+            webView.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ONLY);
+            webView.loadUrl(currentAppUrl);
         } else {
+            webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
             webView.setVisibility(View.GONE);
             offlineContainer.setVisibility(View.VISIBLE);
+            webView.loadUrl("about:blank");
         }
     }
 
@@ -323,7 +355,7 @@ public class MainActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (webView.canGoBack()) {
+                if (offlineContainer.getVisibility() != View.VISIBLE && webView.canGoBack()) {
                     webView.goBack();
                 } else {
                     setEnabled(false);
@@ -386,12 +418,19 @@ public class MainActivity extends AppCompatActivity {
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            if ("about:blank".equals(url)) return;
+            pageLoadHadError = false;
             progressBar.setVisibility(View.VISIBLE);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
             progressBar.setVisibility(View.GONE);
+            webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+            if ("about:blank".equals(url) || pageLoadHadError) {
+                return;
+            }
+            triedCacheFallback = false;
             offlineContainer.setVisibility(View.GONE);
             webView.setVisibility(View.VISIBLE);
         }
@@ -399,14 +438,11 @@ public class MainActivity extends AppCompatActivity {
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (request.isForMainFrame()) {
-                progressBar.setVisibility(View.GONE);
                 String reqUrl = request.getUrl() != null ? request.getUrl().toString() : "";
-                if (reqUrl.equals(currentAppUrl) || webView.getUrl() == null || webView.getUrl().startsWith("about:")) {
-                    tryNextFallbackOrShowOffline();
-                } else {
-                    webView.setVisibility(View.GONE);
-                    offlineContainer.setVisibility(View.VISIBLE);
-                }
+                if ("about:blank".equals(reqUrl)) return;
+                pageLoadHadError = true;
+                progressBar.setVisibility(View.GONE);
+                tryNextFallbackOrShowOffline();
             }
         }
 
@@ -414,7 +450,8 @@ public class MainActivity extends AppCompatActivity {
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
             if (request.isForMainFrame() && errorResponse.getStatusCode() >= 402) {
                 String reqUrl = request.getUrl() != null ? request.getUrl().toString() : "";
-                if (reqUrl.equals(currentAppUrl)) {
+                if (urlsEquivalent(reqUrl, currentAppUrl) || errorResponse.getStatusCode() == 402 || errorResponse.getStatusCode() >= 500) {
+                    pageLoadHadError = true;
                     progressBar.setVisibility(View.GONE);
                     tryNextFallbackOrShowOffline();
                 }

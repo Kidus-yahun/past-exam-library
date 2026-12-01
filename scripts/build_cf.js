@@ -89,7 +89,7 @@ fs.copyFileSync(path.join(ROOT, 'src', 'worker.js'), path.join(OUT_WORKER, 'work
 
 const CF_ACCOUNT_ID = 'c8bfe406c829b56dadf098cb2f5645c4';
 const CF_WORKER_NAME = 'catholic-past-exam-library';
-const CF_OUTPUT_ROOT = path.join(ROOT, '.cloudflare', 'output', 'v0');
+const CF_OUTPUT_ROOT = path.join(ROOT, '.cloudflare', 'output', 'v1');
 const CF_WORKER_DIR = path.join(CF_OUTPUT_ROOT, 'workers', 'default');
 
 function linkOrCopyFile(src, dest) {
@@ -113,15 +113,17 @@ function linkOrCopyDirRecursive(src, dest) {
     }
 }
 
-// Build .cloudflare/output/v0 tree for `cf deploy --prebuilt`
-fs.rmSync(CF_OUTPUT_ROOT, { recursive: true, force: true });
+// Build .cloudflare/output/v1 tree for `cf deploy --prebuilt`
+fs.rmSync(path.join(ROOT, '.cloudflare', 'output'), { recursive: true, force: true });
 fs.mkdirSync(path.join(CF_WORKER_DIR, 'bundle'), { recursive: true });
 
 linkOrCopyDirRecursive(OUT_ASSETS, path.join(CF_WORKER_DIR, 'assets'));
 linkOrCopyDirRecursive(OUT_WORKER, path.join(CF_WORKER_DIR, 'bundle'));
 
 const rootConfig = {
-    accountId: CF_ACCOUNT_ID,
+    settings: {
+        accountId: CF_ACCOUNT_ID
+    },
     buildContext: {
         isPreview: false
     }
@@ -164,4 +166,4 @@ const workerConfig = {
 fs.writeFileSync(path.join(CF_OUTPUT_ROOT, 'config.json'), JSON.stringify(rootConfig, null, 2), 'utf8');
 fs.writeFileSync(path.join(CF_WORKER_DIR, 'worker.config.json'), JSON.stringify(workerConfig, null, 2), 'utf8');
 
-console.log(`[build_cf] Prepared Cloudflare static assets in dist-cf/ (${copiedCount} root files + ${PUBLIC_DIRS.join(', ')}), Worker bundle in dist-cf-worker/, and prebuilt tree in .cloudflare/output/v0/`);
+console.log(`[build_cf] Prepared Cloudflare static assets in dist-cf/ (${copiedCount} root files + ${PUBLIC_DIRS.join(', ')}), Worker bundle in dist-cf-worker/, and prebuilt tree in .cloudflare/output/v1/`);
