@@ -61,14 +61,11 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_CONFIG_JSON = "remote_config_json";
 
     private final List<String> candidateUrls = new ArrayList<>(Arrays.asList(
-            DEFAULT_PRIMARY_URL,
-            "https://past-exam-library.vercel.app/",
-            "https://past-exam-library.onrender.com/"
+            DEFAULT_PRIMARY_URL
     ));
     private final List<String> allowedHosts = new ArrayList<>(Arrays.asList(
             "catholic-past-exam-library.past-exam-library.workers.dev",
-            "past-exam-library.vercel.app",
-            "past-exam-library.onrender.com"
+            "past-exam-library.vercel.app"
     ));
 
     private int currentCandidateIndex = 0;
@@ -403,9 +400,12 @@ public class MainActivity extends AppCompatActivity {
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (request.isForMainFrame()) {
                 progressBar.setVisibility(View.GONE);
-                String loadedUrl = webView.getUrl();
-                if (loadedUrl == null || loadedUrl.equals(currentAppUrl) || loadedUrl.startsWith("about:")) {
+                String reqUrl = request.getUrl() != null ? request.getUrl().toString() : "";
+                if (reqUrl.equals(currentAppUrl) || webView.getUrl() == null || webView.getUrl().startsWith("about:")) {
                     tryNextFallbackOrShowOffline();
+                } else {
+                    webView.setVisibility(View.GONE);
+                    offlineContainer.setVisibility(View.VISIBLE);
                 }
             }
         }
@@ -414,7 +414,7 @@ public class MainActivity extends AppCompatActivity {
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
             if (request.isForMainFrame() && errorResponse.getStatusCode() >= 402) {
                 String reqUrl = request.getUrl() != null ? request.getUrl().toString() : "";
-                if (reqUrl.equals(currentAppUrl) || errorResponse.getStatusCode() >= 500 || errorResponse.getStatusCode() == 402) {
+                if (reqUrl.equals(currentAppUrl)) {
                     progressBar.setVisibility(View.GONE);
                     tryNextFallbackOrShowOffline();
                 }
