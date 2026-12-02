@@ -7893,7 +7893,7 @@ function showPretestParts(grade, subject, pushHistory = true) {
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
-            <button class="back-button" onclick="showNationalModelOrPretest('${category}')" style="margin: 0;">
+            <button class="back-button" onclick="showNationalExamCategory('Pretest')" style="margin: 0;">
                 ← Back to Subjects
             </button>
             <div class="breadcrumb-trail">
@@ -8201,11 +8201,21 @@ async function showExamHub(grade, semester, examType, subject, filePath, examTit
                 <span>/</span>
                 <span class="clickable" onclick="showGrade('${grade}')">${grade}</span>
                 <span>/</span>
-                <span class="clickable" onclick="showSemester('${grade}', '${semester}')">${semester}</span>
-                <span>/</span>
-                <span class="clickable" onclick="showExamType('${grade}', '${semester}', '${examType}')">${examType}</span>
-                <span>/</span>
-                <span class="current">${subject}</span>
+                ${(semester === 'Pretest' || semester === 'Model') ? `
+                    <span class="clickable" onclick="showNationalExamCategory('${semester}')">${semester === 'Pretest' ? 'Pre-test' : 'Model Exam'}</span>
+                    <span>/</span>
+                    ${semester === 'Pretest' ? `
+                        <span class="clickable" onclick="showPretestParts('${grade}', '${escapeQuotes(subject)}')">${subject}</span>
+                        <span>/</span>
+                        <span class="current">${examType === 'Pretest1' ? 'Pre-test 1' : (examType === 'Pretest2' ? 'Pre-test 2' : 'Complete Paper')}</span>
+                    ` : `<span class="current">${subject}</span>`}
+                ` : `
+                    <span class="clickable" onclick="showSemester('${grade}', '${semester}')">${semester}</span>
+                    <span>/</span>
+                    <span class="clickable" onclick="showExamType('${grade}', '${semester}', '${examType}')">${examType}</span>
+                    <span>/</span>
+                    <span class="current">${subject}</span>
+                `}
             </div>
         </div>
 
