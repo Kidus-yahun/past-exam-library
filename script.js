@@ -1007,11 +1007,12 @@ async function handleResetPasswordSubmit(e, prefix, mode) {
 function promptDownloadAuth(fileUrl, suggestedFileName, activityData) {
     window._pendingDownload = { fileUrl, suggestedFileName, activityData };
     window._authRecoveryState = { step: 'request', identifier: '', verifiedCode: '', requestSent: false };
+    window._authModalPrefill = '';
     const bodyHtml = `
         <div class="auth-modal-shell">
             <div class="auth-tabs" id="dl-auth-tabs">
-                <button type="button" id="dl-auth-tab-signin" class="auth-tab-btn active" onclick="switchDownloadAuthTab('signin')">Log in</button>
-                <button type="button" id="dl-auth-tab-register" class="auth-tab-btn" onclick="switchDownloadAuthTab('register')">Sign up</button>
+                <button type="button" id="dl-auth-tab-signin" class="auth-tab-btn active" onclick="switchDownloadAuthTab('signin', true)">Log in</button>
+                <button type="button" id="dl-auth-tab-register" class="auth-tab-btn" onclick="switchDownloadAuthTab('register', true)">Sign up</button>
             </div>
 
             <div id="dl-auth-form-container"></div>
@@ -1021,12 +1022,18 @@ function promptDownloadAuth(fileUrl, suggestedFileName, activityData) {
     switchDownloadAuthTab('signin');
 }
 
-function switchDownloadAuthTab(tab) {
+function switchDownloadAuthTab(tab, preserveIdentifier = false) {
     const btnSignin = document.getElementById('dl-auth-tab-signin');
     const btnReg = document.getElementById('dl-auth-tab-register');
     const tabsWrap = document.getElementById('dl-auth-tabs');
     const container = document.getElementById('dl-auth-form-container');
     if (!container) return;
+
+    if (preserveIdentifier) {
+        const typed = (document.getElementById('dl-reg-identifier')?.value || document.getElementById('dl-login-username')?.value || '').trim();
+        if (typed) window._authModalPrefill = typed;
+    }
+    const prefillVal = escapeQuotes(window._authModalPrefill || '');
 
     if (tabsWrap) {
         tabsWrap.style.display = tab === 'forgot' ? 'none' : 'flex';
@@ -1048,8 +1055,8 @@ function switchDownloadAuthTab(tab) {
         container.innerHTML = `
             <form id="dl-signin-form" onsubmit="handleDownloadAuthSignIn(event)">
                 <div class="auth-form-group">
-                    <label for="dl-login-username">Your Email</label>
-                    <input type="text" id="dl-login-username" autocomplete="username" required placeholder="name@example.com" autofocus>
+                    <label for="dl-login-username">Email or Username</label>
+                    <input type="text" id="dl-login-username" autocomplete="username" required placeholder="name@example.com or username" value="${prefillVal}" autofocus>
                 </div>
                 ${renderPasswordFieldHtml({
                     id: 'dl-login-password',
@@ -1063,14 +1070,14 @@ function switchDownloadAuthTab(tab) {
                     Continue
                 </button>
             </form>
-            ${renderGoogleAuthBlockHtml(`Don't have an account? <button type="button" onclick="switchDownloadAuthTab('register')">Sign up</button>`)}
+            ${renderGoogleAuthBlockHtml(`Don't have an account? <button type="button" onclick="switchDownloadAuthTab('register', true)">Sign up</button>`)}
         `;
     } else {
         container.innerHTML = `
             <form id="dl-reg-form" onsubmit="handleDownloadAuthRegister(event)">
                 <div class="auth-form-group">
                     <label for="dl-reg-identifier">Your Email or Username</label>
-                    <input type="text" id="dl-reg-identifier" autocomplete="username" required placeholder="name@example.com" autofocus>
+                    <input type="text" id="dl-reg-identifier" autocomplete="username" required placeholder="name@example.com or username" value="${prefillVal}" autofocus>
                 </div>
                 ${renderPasswordFieldHtml({
                     id: 'dl-reg-password',
@@ -1082,11 +1089,15 @@ function switchDownloadAuthTab(tab) {
                     <label for="dl-reg-fullname">Full Name (optional)</label>
                     <input type="text" id="dl-reg-fullname" placeholder="Kidist Solomon">
                 </div>
+                <div class="auth-inline-error" id="dl-reg-error" style="min-height: 18px; margin: -6px 0 10px;"></div>
                 <button type="submit" class="btn-primary auth-submit-btn" id="btn-dl-reg-submit">
-                    Continue
+                    Create Account
+                </button>
+                <button type="button" class="btn-secondary auth-already-btn" onclick="switchDownloadAuthTab('signin', true)">
+                    I already have an account
                 </button>
             </form>
-            ${renderGoogleAuthBlockHtml(`Already have an account? <button type="button" onclick="switchDownloadAuthTab('signin')">Log in</button>`)}
+            ${renderGoogleAuthBlockHtml('')}
         `;
     }
 }
@@ -1131,22 +1142,24 @@ async function handleDownloadAuthSignIn(e) {
             if (errorEl) errorEl.textContent = msg;
             passInput.classList.add('auth-input-error');
             btn.disabled = false;
-            btn.textContent = 'Continue';
+            btn.innerHTML = '<span>Log in to Portal</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
         }
     } catch (err) {
         if (errorEl) errorEl.textContent = 'Connection error';
         btn.disabled = false;
-        btn.textContent = 'Continue';
+        btn.innerHTML = '<span>Log in to Portal</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
     }
 }
 
 async function handleDownloadAuthRegister(e) {
     e.preventDefault();
     const btn = document.getElementById('btn-dl-reg-submit');
+    const errEl = document.getElementById('dl-reg-error');
     const identifier = (document.getElementById('dl-reg-identifier')?.value || '').trim();
     const password = document.getElementById('dl-reg-password').value;
     const fullName = (document.getElementById('dl-reg-fullname')?.value || '').trim();
 
+    if (errEl) errEl.textContent = '';
     btn.disabled = true;
     btn.innerHTML = 'Creating account...';
 
@@ -1166,6 +1179,7 @@ async function handleDownloadAuthRegister(e) {
         const data = await res.json();
 
         if (res.ok && data.success) {
+            window._authModalPrefill = '';
             state.token = data.token;
             state.user = data.user;
             setPersistentSession(data.token, data.user);
@@ -1180,14 +1194,23 @@ async function handleDownloadAuthRegister(e) {
                 downloadExamPaper(fileUrl, suggestedFileName, activityData);
             }
         } else {
-            showToast(data.message || 'Registration failed', 'error');
+            const msg = data.message || 'Registration failed';
+            if (errEl) {
+                if (data.code === 'ALREADY_EXISTS' || /already/i.test(msg)) {
+                    errEl.innerHTML = `${msg} <button type="button" class="auth-forgot-link" style="display:inline;margin-left:4px;text-decoration:underline;" onclick="switchDownloadAuthTab('signin', true)">Log in now</button>`;
+                } else {
+                    errEl.textContent = msg;
+                }
+            }
+            showToast(msg, 'error');
             btn.disabled = false;
-            btn.textContent = 'Create account';
+            btn.textContent = 'Create Account';
         }
     } catch (err) {
+        if (errEl) errEl.textContent = 'Connection error during registration';
         showToast('Connection error during registration', 'error');
         btn.disabled = false;
-        btn.textContent = 'Create account';
+        btn.textContent = 'Create Account';
     }
 }
 
@@ -1227,7 +1250,7 @@ function getExamPdfCandidates(fileUrl) {
         variants.push(relExamPath.replace(/_Part[12]\.pdf/i, '.pdf'));
     }
 
-    const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const isVercelHost = window.location.hostname.endsWith('.vercel.app');
     const candidates = [];
 
     variants.forEach((rel, idx) => {
@@ -1237,16 +1260,12 @@ function getExamPdfCandidates(fileUrl) {
         const kidusRaw = `https://raw.githubusercontent.com/Kidus-yahun/past-exam-library/main/exams/${encodedRel}`;
         const upstreamCdn = `https://cdn.jsdelivr.net/gh/soliyana-dev/past-exam-library@main/exams/${encodedRel}`;
 
-        if (idx === 0) {
-            if (isLocalHost) {
-                // Local dev: hit disk first, CDN fallbacks second
-                candidates.push(localOrEdgeUrl, kidusCdn, kidusRaw, upstreamCdn);
-            } else {
-                // Production: jsDelivr CDN first (0 Vercel transfer), then Vercel static Edge CDN (handles >20MB PDFs), then raw GitHub
-                candidates.push(kidusCdn, localOrEdgeUrl, kidusRaw, upstreamCdn);
-            }
-        } else {
+        if (isVercelHost) {
+            // Vercel: jsDelivr CDN first to minimize Vercel Fast Origin Transfer, then Vercel static Edge
             candidates.push(kidusCdn, localOrEdgeUrl, kidusRaw, upstreamCdn);
+        } else {
+            // Cloudflare Workers / local dev: serve directly from same-origin edge first (unlimited bandwidth, zero 403s)
+            candidates.push(localOrEdgeUrl, kidusCdn, kidusRaw, upstreamCdn);
         }
     });
 
@@ -4365,10 +4384,7 @@ async function saveProfileName(e) {
 }
 
 function logout(notify = true) {
-    localStorage.removeItem('pel_token');
-    localStorage.removeItem('pel_user');
-    state.user = null;
-    state.token = null;
+    clearPersistentSession();
     const sb = getSupabaseClient();
     if (sb) {
         try { sb.auth.signOut().catch(() => {}); } catch(e) {}
@@ -4421,8 +4437,15 @@ function showLiquidLoadingTransition(title = 'Powering up...', subtitle = 'Prepa
     });
 }
 
+function switchPortalAuthTab(targetTab) {
+    const typed = (document.getElementById('reg-identifier')?.value || document.getElementById('login-username')?.value || '').trim();
+    if (typed) window._authPortalPrefill = typed;
+    showLoginView(targetTab);
+}
+
 function showLoginView(activeTab = 'signin') {
     const isForgot = activeTab === 'forgot';
+    const prefillPortal = escapeQuotes(window._authPortalPrefill || '');
 
     app.innerHTML = `
         <div class="brevo-auth-page">
@@ -4562,7 +4585,7 @@ function showLoginView(activeTab = 'signin') {
                                     <label for="login-username" class="brevo-field-label">
                                         Email address or username <span class="brevo-required">*</span>
                                     </label>
-                                    <input type="text" id="login-username" class="brevo-field-input" autocomplete="username" required placeholder="name@example.com" autofocus>
+                                    <input type="text" id="login-username" class="brevo-field-input" autocomplete="username" required placeholder="name@example.com or username" value="${prefillPortal}" autofocus>
                                 </div>
 
                                 <div class="brevo-field-group">
@@ -4594,7 +4617,7 @@ function showLoginView(activeTab = 'signin') {
                                     <label for="reg-identifier" class="brevo-field-label">
                                         Email address or username <span class="brevo-required">*</span>
                                     </label>
-                                    <input type="text" id="reg-identifier" class="brevo-field-input" autocomplete="username" required placeholder="name@example.com" autofocus>
+                                    <input type="text" id="reg-identifier" class="brevo-field-input" autocomplete="username" required placeholder="name@example.com or username" value="${prefillPortal}" autofocus>
                                 </div>
 
                                 <div class="brevo-field-group">
@@ -4616,9 +4639,14 @@ function showLoginView(activeTab = 'signin') {
                                     </div>
                                 </div>
 
+                                <div class="auth-inline-error" id="portal-reg-error" style="min-height: 18px; margin: -2px 0 6px;"></div>
+
                                 <button type="submit" class="brevo-primary-btn" id="btn-reg-submit">
                                     <span>Create Free Account</span>
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                                </button>
+                                <button type="button" class="brevo-secondary-btn" onclick="switchPortalAuthTab('signin')">
+                                    I already have an account
                                 </button>
                             </form>
                         `}
@@ -4627,10 +4655,10 @@ function showLoginView(activeTab = 'signin') {
                         <div class="brevo-footer-wrap">
                             ${activeTab === 'signin' ? `
                                 <span>Don't have an account?</span>
-                                <button type="button" class="brevo-toggle-btn" onclick="showLoginView('register')">Sign up</button>
+                                <button type="button" class="brevo-toggle-btn" onclick="switchPortalAuthTab('register')">Sign up</button>
                             ` : `
-                                <span>Already have an account?</span>
-                                <button type="button" class="brevo-toggle-btn" onclick="showLoginView('signin')">Log in</button>
+                                <span>Already registered?</span>
+                                <button type="button" class="brevo-toggle-btn" onclick="switchPortalAuthTab('signin')">Log in</button>
                             `}
                         </div>
                     `}
@@ -4693,10 +4721,12 @@ async function handleSignIn(e) {
 async function handleRegister(e) {
     e.preventDefault();
     const btn = document.getElementById('btn-reg-submit');
+    const errEl = document.getElementById('portal-reg-error');
     const identifier = (document.getElementById('reg-identifier')?.value || '').trim();
     const password = document.getElementById('reg-password').value;
     const fullName = (document.getElementById('reg-fullname')?.value || '').trim();
 
+    if (errEl) errEl.textContent = '';
     btn.disabled = true;
     btn.innerHTML = 'Creating account...';
 
@@ -4716,6 +4746,7 @@ async function handleRegister(e) {
         const data = await res.json();
 
         if (res.ok && data.success) {
+            window._authPortalPrefill = '';
             state.token = data.token;
             state.user = data.user;
             setPersistentSession(data.token, data.user);
@@ -4724,14 +4755,23 @@ async function handleRegister(e) {
             broadcastStatsUpdate('activity_updated');
             setView('library');
         } else {
-            showToast(data.message || 'Registration failed.', 'error');
+            const msg = data.message || 'Registration failed.';
+            if (errEl) {
+                if (data.code === 'ALREADY_EXISTS' || /already/i.test(msg)) {
+                    errEl.innerHTML = `${msg} <button type="button" class="brevo-toggle-btn" style="font-size:12.5px;text-decoration:underline;" onclick="switchPortalAuthTab('signin')">Log in now</button>`;
+                } else {
+                    errEl.textContent = msg;
+                }
+            }
+            showToast(msg, 'error');
             btn.disabled = false;
-            btn.textContent = 'Create account';
+            btn.innerHTML = '<span>Create Free Account</span>';
         }
     } catch (err) {
+        if (errEl) errEl.textContent = 'Network error during registration.';
         showToast('Network error during registration.', 'error');
         btn.disabled = false;
-        btn.textContent = 'Create account';
+        btn.innerHTML = '<span>Create Free Account</span>';
     }
 }
 
@@ -7809,9 +7849,11 @@ function showNationalExamCategory(category, pushHistory = true) {
     if (pushHistory) {
         pushNavState({ view: 'national', category }, `Grade 12 ${category}`);
     }
-    const subjects = state.categories.grade12NationalSubjects || [
-        "English", "Mathematics", "Aptitude", "Physics", "Chemistry", "Biology"
-    ];
+    const availableByCat = category === 'Pretest'
+        ? ['English', 'Mathematics', 'Physics', 'Chemistry', 'Biology']
+        : ['Aptitude', 'Physics', 'Chemistry', 'Biology'];
+    const allNational = state.categories.grade12NationalSubjects || availableByCat;
+    const subjects = allNational.filter(s => availableByCat.includes(s));
 
     app.innerHTML = `
         <div class="nav-breadcrumbs-bar">
@@ -7838,13 +7880,21 @@ function showNationalExamCategory(category, pushHistory = true) {
                     <div class="subject-icon" style="color: #818cf8;">${uiIcon('fileText', 20)}</div>
                     <div class="card-info">
                         <h3>${subject}</h3>
-                        <p>${category === 'Pretest' ? '⚡ Pre-test 1, 2 & Archive →' : 'View exam paper'}</p>
+                        <p>${category === 'Pretest' ? 'Pre-test 1, 2 & Full Paper →' : 'View exam paper'}</p>
                     </div>
                     <div class="arrow">→</div>
                 </div>
             `).join('')}
         </div>
     `;
+}
+
+function viewPretestDirect(grade, subject, examType, partName) {
+    const suffix = examType === 'Pretest1' ? '_Part1' : (examType === 'Pretest2' ? '_Part2' : '');
+    const filePath = `/exams/${grade}/pretest/${subject}${suffix}.pdf`;
+    const examTitle = `${grade} ${subject} ${partName}`;
+    logActivity('preview', { grade, subject, semester: 'Pretest', examType, examTitle, filePath, details: 'Previewed pretest PDF online' });
+    renderExamViewer(examTitle, `${grade} • Pretest • ${partName}`, filePath, () => showPretestParts(grade, subject));
 }
 
 function showPretestParts(grade, subject, pushHistory = true) {
@@ -7858,8 +7908,8 @@ function showPretestParts(grade, subject, pushHistory = true) {
             number: '01',
             title: `${subject} Pre-test 1`,
             tag: 'Part 1 • Fast Mobile Loading',
-            desc: 'Optimized for quick downloads and low data (Questions 1–35 / Section A)',
-            badge: '⚡ Fast Load',
+            desc: 'Optimized for quick downloads and low data (First half of exam)',
+            badge: 'Fast Load',
             badgeBg: 'rgba(16, 185, 129, 0.15)',
             badgeColor: '#34d399',
             examType: 'Pretest1',
@@ -7870,8 +7920,8 @@ function showPretestParts(grade, subject, pushHistory = true) {
             number: '02',
             title: `${subject} Pre-test 2`,
             tag: 'Part 2 • Fast Mobile Loading',
-            desc: 'Optimized for quick downloads and low data (Questions 36–70 / Section B)',
-            badge: '⚡ Fast Load',
+            desc: 'Optimized for quick downloads and low data (Second half + answers)',
+            badge: 'Fast Load',
             badgeBg: 'rgba(16, 185, 129, 0.15)',
             badgeColor: '#34d399',
             examType: 'Pretest2',
@@ -7881,13 +7931,13 @@ function showPretestParts(grade, subject, pushHistory = true) {
             id: 'full',
             number: 'ALL',
             title: `${subject} Pre-test (Complete Paper)`,
-            tag: 'Full Document • Original Archive',
+            tag: 'Full Document • Complete Last Year Exam',
             desc: 'Complete examination paper containing all sections in one document',
-            badge: 'Full Archive',
+            badge: 'Full Paper',
             badgeBg: 'rgba(129, 140, 248, 0.15)',
             badgeColor: '#818cf8',
             examType: 'Pretest',
-            partName: 'Complete Archive'
+            partName: 'Complete Paper'
         }
     ];
 
@@ -7909,7 +7959,7 @@ function showPretestParts(grade, subject, pushHistory = true) {
 
         <div class="page-title">
             <h2>${subject} Pre-test Editions</h2>
-            <p>Select a fast-loading pre-test (Pre-test 1 or Pre-test 2) to open instantly, or access the full paper</p>
+            <p>View any part directly on the website or open the Complete Paper</p>
         </div>
 
         <div class="card-grid">
@@ -7928,7 +7978,12 @@ function showPretestParts(grade, subject, pushHistory = true) {
                         <div style="font-size: 12.5px; color: #38bdf8; font-weight: 600; margin-bottom: 4px;">${p.tag}</div>
                         <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.4;">${p.desc}</p>
                     </div>
-                    <div class="arrow" style="margin-top: 10px;">Open Paper →</div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
+                        <button type="button" class="btn-primary" style="width: auto; min-height: 36px; padding: 7px 14px; font-size: 12.5px;" onclick="event.stopPropagation(); viewPretestDirect('${grade}', '${escapeQuotes(subject)}', '${p.examType}', '${escapeQuotes(p.partName)}')">
+                            View PDF →
+                        </button>
+                        <span class="arrow" style="font-size: 12.5px;">Practice & Download →</span>
+                    </div>
                 </div>
             `).join('')}
         </div>
@@ -8158,6 +8213,7 @@ async function showExamHub(grade, semester, examType, subject, filePath, examTit
     window._lastBackFn = backFn;
     ensurePdfJsLoaded();
 
+    const isSpecificPretestPart = examType === 'Pretest1' || examType === 'Pretest2';
     let questionCount = 0;
     try {
         let qUrl = `/api/practice?grade=${grade}&subject=${encodeURIComponent(subject)}`;
@@ -8167,8 +8223,9 @@ async function showExamHub(grade, semester, examType, subject, filePath, examTit
         let data = await res.json();
         questionCount = (data.questions || []).length;
 
-        // Fallback to grade & subject question bank if this specific exam paper tag has 0 questions
-        if (questionCount === 0) {
+        // Keep split pre-test editions tied to their own questions. If a part has no
+        // transcribed questions, the original PDF remains available below.
+        if (questionCount === 0 && !isSpecificPretestPart) {
             res = await fetch(`/api/practice?grade=${grade}&subject=${encodeURIComponent(subject)}`);
             data = await res.json();
             questionCount = (data.questions || []).length;
@@ -8367,6 +8424,7 @@ let currentQuiz = {
 async function startPracticeSession(grade, semester, examType, subject, mode, examTitle, filePath, backFn) {
     if (currentQuiz.timerInterval) clearInterval(currentQuiz.timerInterval);
 
+    const isSpecificPretestPart = examType === 'Pretest1' || examType === 'Pretest2';
     let questions = [];
     try {
         let qUrl = `/api/practice?grade=${grade}&subject=${encodeURIComponent(subject)}`;
@@ -8380,8 +8438,13 @@ async function startPracticeSession(grade, semester, examType, subject, mode, ex
         let data = await res.json();
         questions = data.questions || [];
 
-        // Fallback to grade & subject question bank ONLY if examType was not specifically requested
-        if (questions.length === 0 && (!examType || examType === 'All')) {
+        // Fallback to semester (Pretest/Model) and grade & subject bank so Pre-test 1 / Complete Paper still launch available questions
+        if (questions.length === 0 && !isSpecificPretestPart && (semester === 'Pretest' || semester === 'Model')) {
+            res = await fetch(`/api/practice?grade=${grade}&subject=${encodeURIComponent(subject)}&semester=${encodeURIComponent(semester)}`);
+            data = await res.json();
+            questions = data.questions || [];
+        }
+        if (questions.length === 0 && !isSpecificPretestPart && (!examType || examType === 'All' || semester === 'Pretest' || semester === 'Model')) {
             res = await fetch(`/api/practice?grade=${grade}&subject=${encodeURIComponent(subject)}`);
             data = await res.json();
             questions = data.questions || [];
@@ -8400,6 +8463,11 @@ async function startPracticeSession(grade, semester, examType, subject, mode, ex
                 questions = allOffline.filter(q => {
                     if (clean(q.grade) !== clean(grade)) return false;
                     if (subject && clean(q.subject) !== clean(subject)) return false;
+                    if (isSpecificPretestPart && clean(q.semester) === 'pretest') {
+                        const qType = cleanType(q.examType);
+                        const requestedType = cleanType(examType);
+                        if (qType !== requestedType) return false;
+                    }
                     if (examType && examType !== 'All') {
                         const qType = cleanType(q.examType);
                         const reqType = cleanType(examType);
@@ -9065,15 +9133,13 @@ function ensurePdfJsLoaded() {
         s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
         s.async = true;
         s.onload = () => {
-            try {
-                if (window.pdfjsLib) {
-                    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-                }
-            } catch (e) {}
-            resolve(true);
+            if (window.pdfjsLib) {
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            }
+            resolve(Boolean(window.pdfjsLib));
         };
         s.onerror = () => {
-            console.warn('Failed to dynamically load PDF.js');
+            pdfJsLoadingPromise = null;
             resolve(false);
         };
         document.head.appendChild(s);
@@ -9114,6 +9180,9 @@ function renderExamViewer(title, subtitle, fileUrl, onBackFn, pushHistory = true
                     <button class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;" title="Go to interactive questions and paper answer key" onclick="window._lastBackFn ? window._lastBackFn() : showLibraryHome()">
                         ${uiIcon('target', 14)} Practice Questions & Answers
                     </button>
+                    <a href="${getExamPdfCandidates(fileUrl)[0] || fileUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="display: inline-flex; align-items: center; gap: 6px; text-decoration: none;" title="Open PDF directly in browser">
+                        ${uiIcon('eye', 14)} Open PDF
+                    </a>
                     <button class="btn-secondary" style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;" title="Download for offline study" onclick="downloadExamPaper('${fileUrl}', '${escapeQuotes(title)}.pdf')">
                         ${uiIcon('download', 14)} Download PDF (with Answer Sheet)
                     </button>
@@ -9245,7 +9314,9 @@ async function loadPdfDocument(fileUrl) {
     }
 
     try {
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
     } catch (e) {}
 
     const progressBar = document.getElementById('pdf-progress-bar');
@@ -9279,8 +9350,27 @@ async function loadPdfDocument(fileUrl) {
     }
 
     if (!pdfDoc) {
-        console.warn('Fast canvas render failed across all sources, switching to native iframe viewer');
-        switchPdfViewMode('native');
+        console.warn('Fast canvas render failed across all sources');
+        const canvasArea = document.getElementById('pdf-canvas-area');
+        const directUrl = urlsToTry[0] || fileUrl;
+        if (canvasArea) {
+            canvasArea.innerHTML = `
+                <div style="max-width: 460px; margin: 28px auto; padding: 24px; border-radius: 16px; border: 1px solid var(--border-glass); background: var(--bg-card); text-align: center;">
+                    <h4 style="margin: 0 0 8px; font-size: 16px; color: var(--text-main);">Unable to render PDF inline</h4>
+                    <p style="margin: 0 0 16px; font-size: 13px; color: var(--text-muted); line-height: 1.5;">
+                        Your connection or browser blocked the inline PDF preview. You can open or download the paper directly below.
+                    </p>
+                    <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                        <a href="${directUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary" style="width: auto; padding: 10px 18px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                            Open PDF Directly →
+                        </a>
+                        <button type="button" class="btn-secondary" style="width: auto; padding: 10px 16px;" onclick="loadPdfDocument('${escapeQuotes(fileUrl)}')">
+                            Retry Inline Reader
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
         return;
     }
 

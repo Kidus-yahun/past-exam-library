@@ -541,11 +541,22 @@ async function handleApi(request, env, ctx, url) {
 
         const existingByEmail = await supabaseFetch(env, `users?email=ilike.${encodeURIComponent(email)}&limit=1`);
         if (Array.isArray(existingByEmail) && existingByEmail[0]) {
-            return jsonResponse({ success: false, message: 'This email is already registered. Please sign in.' }, 400);
+            return jsonResponse({
+                success: false,
+                code: 'ALREADY_EXISTS',
+                message: 'This email is already registered. Tap "I already have an account" to log in.'
+            }, 400);
         }
 
         const existingByUser = await supabaseFetch(env, `users?username=ilike.${encodeURIComponent(username)}&limit=1`);
         if (Array.isArray(existingByUser) && existingByUser[0]) {
+            if (!identifier.includes('@')) {
+                return jsonResponse({
+                    success: false,
+                    code: 'ALREADY_EXISTS',
+                    message: 'This username is already registered. Tap "I already have an account" to log in, or pick a different username.'
+                }, 400);
+            }
             username = `${username}_${Math.floor(100 + Math.random() * 900)}`;
         }
 
@@ -568,9 +579,14 @@ async function handleApi(request, env, ctx, url) {
             }
         });
 
-        const newUser = (Array.isArray(inserted) && inserted[0])
-            ? mapSupabaseUser(inserted[0])
-            : { id: newId, username, email, role: 'student', fullName };
+        if (!Array.isArray(inserted) || !inserted[0]) {
+            return jsonResponse({
+                success: false,
+                message: 'Could not save your account right now. Please try again.'
+            }, 500);
+        }
+
+        const newUser = mapSupabaseUser(inserted[0]);
 
         const token = await signJwt(newUser, env);
         ctx.waitUntil(logActivityToSupabase(env, {
@@ -1019,15 +1035,13 @@ export default {
         // Serve static asset from Workers Static Assets binding first
         if (env.ASSETS) {
             const assetRes = await env.ASSETS.fetch(request);
-            if (assetRes.status !== 404) {
+            const contentType = (assetRes.headers.get('content-type') || '').toLowerCase();
+            const isMissingExamHtml = url.pathname.startsWith('/exams/') && contentType.includes('text/html');
+            if (assetRes.status !== 404 && !isMissingExamHtml) {
                 return assetRes;
             }
-            // If an /exams/ file is missing due to casing differences, redirect to jsDelivr CDN
             if (url.pathname.startsWith('/exams/')) {
-                return Response.redirect(
-                    `https://cdn.jsdelivr.net/gh/Kidus-yahun/past-exam-library@main${url.pathname}`,
-                    302
-                );
+                return new Response('Exam PDF not found', { status: 404, headers: SECURITY_HEADERS });
             }
         }
 

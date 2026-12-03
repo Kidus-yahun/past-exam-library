@@ -10153,6 +10153,25 @@ html.has-svg-liquid-glass .home-mode-tabs {
     box-shadow: none !important;
 }
 
+.auth-already-btn {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 10px;
+    border-radius: 10px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    justify-content: center;
+    background: var(--bg-raised) !important;
+    border: 1px solid var(--border-glass) !important;
+    color: var(--text-main) !important;
+    cursor: pointer;
+}
+
+.auth-already-btn:hover {
+    background: var(--bg-card-hover) !important;
+    border-color: var(--border-hover) !important;
+}
+
 [data-theme="light"] .auth-modal-shell .auth-form-group label {
     color: #0f172a;
 }
@@ -10911,6 +10930,28 @@ html.has-svg-liquid-glass .home-mode-tabs {
     opacity: 0.65;
     cursor: not-allowed;
     transform: none;
+}
+
+.brevo-secondary-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 10px;
+    border-radius: 9999px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--bg-raised);
+    border: 1px solid var(--border-glass);
+    color: var(--text-main);
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.brevo-secondary-btn:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-hover);
 }
 
 /* Footer Switch Toggle */

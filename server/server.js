@@ -452,16 +452,27 @@ app.post('/api/auth/register', rateLimitAuth, async (req, res) => {
         username = username.trim();
         email = email.trim();
 
+        if (await db.findUserByEmailAsync(email)) {
+            return res.status(400).json({
+                success: false,
+                code: 'ALREADY_EXISTS',
+                message: 'This email is already registered. Tap "I already have an account" to log in.'
+            });
+        }
+
         if (await db.findUserByUsernameAsync(username)) {
+            if (!identifier.includes('@')) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'ALREADY_EXISTS',
+                    message: 'This username is already registered. Tap "I already have an account" to log in, or pick a different username.'
+                });
+            }
             // If auto-generated from email, try appending random suffix
             username = `${username}_${Math.floor(100 + Math.random() * 900)}`;
             if (await db.findUserByUsernameAsync(username)) {
                 return res.status(400).json({ success: false, message: 'Username is already taken' });
             }
-        }
-
-        if (await db.findUserByEmailAsync(email)) {
-            return res.status(400).json({ success: false, message: 'This email is already registered. Please sign in.' });
         }
 
         const salt = bcrypt.genSaltSync(10);
