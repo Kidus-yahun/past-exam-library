@@ -7880,7 +7880,7 @@ function showNationalExamCategory(category, pushHistory = true) {
                     <div class="subject-icon" style="color: #818cf8;">${uiIcon('fileText', 20)}</div>
                     <div class="card-info">
                         <h3>${subject}</h3>
-                        <p>${category === 'Pretest' ? 'Pre-test 1, 2 & Full Paper →' : 'View exam paper'}</p>
+                        <p>${category === 'Pretest' ? 'Open available pre-test PDFs →' : 'View exam paper'}</p>
                     </div>
                     <div class="arrow">→</div>
                 </div>
@@ -7899,36 +7899,92 @@ function viewPretestDirect(grade, subject, examType, partName) {
 
 function showPretestParts(grade, subject, pushHistory = true) {
     if (pushHistory) {
-        pushNavState({ view: 'pretestParts', grade, subject }, `${subject} Pre-test Editions`);
+        pushNavState({ view: 'pretestParts', grade, subject }, `${subject} Pre-test Papers`);
     }
+
+    const firstPdfLabels = {
+        Physics: {
+            number: 'VEC',
+            title: `${subject} Vectors Pre-test`,
+            desc: 'Question paper on vectors',
+            badge: 'Vectors paper',
+            partName: 'Vectors Pre-test'
+        }
+    };
+
+    const secondPdfLabels = {
+        Biology: {
+            number: 'NOV',
+            title: `${subject} November Pre-test`,
+            desc: '1st semester paper dated November 2018 E.C.',
+            badge: 'November paper',
+            partName: 'November Pre-test'
+        },
+        Chemistry: {
+            number: '02',
+            title: `${subject} Pre-test 1 · Part 2`,
+            desc: 'Continuation of the first pre-test paper',
+            badge: 'Part 2',
+            partName: 'Pre-test 1 (Part 2)'
+        },
+        English: {
+            number: '02',
+            title: `${subject} Pre-test 1 continuation`,
+            desc: 'Questions 44 onward; includes the Pre-test 3 answer sheet',
+            badge: 'Part 2 + answers',
+            partName: 'Pre-test 1 continuation + Pre-test 3 answers'
+        },
+        Mathematics: {
+            number: '02',
+            title: `${subject} Pre-test 1 · Part 2`,
+            desc: 'Continues at question 19; the answer sheet follows',
+            badge: 'Part 2 + answers',
+            partName: 'Pre-test 1 (Part 2) + answer sheet'
+        },
+        Physics: {
+            number: 'MIX',
+            title: `${subject} Later Pre-tests & Answers`,
+            desc: 'Dynamics answer sheet followed by later pre-test papers',
+            badge: 'Mixed papers',
+            partName: 'Later pre-tests + answer sheets'
+        }
+    };
+
+    const secondPdf = secondPdfLabels[subject] || {
+        number: '02',
+        title: `${subject} Pre-test 1 · Part 2`,
+        desc: 'Continuation of the first pre-test paper',
+        badge: 'Part 2',
+        partName: 'Pre-test 1 (Part 2)'
+    };
+
+    const firstPdf = firstPdfLabels[subject] || {
+        number: '01',
+        title: `${subject} Pre-test 1 · Part 1`,
+        desc: 'First half of the exam',
+        badge: 'Part 1',
+        partName: 'Pre-test 1 (Part 1)'
+    };
 
     const parts = [
         {
             id: 'part1',
-            number: '01',
-            title: `${subject} Pre-test 1`,
-            desc: 'First half of the exam',
-            badge: 'Fast Load',
+            ...firstPdf,
             examType: 'Pretest1',
-            partName: 'Pre-test 1 (Part 1)'
         },
         {
             id: 'part2',
-            number: '02',
-            title: `${subject} Pre-test 2`,
-            desc: 'Second half + answers',
-            badge: 'Fast Load',
+            ...secondPdf,
             examType: 'Pretest2',
-            partName: 'Pre-test 2 (Part 2)'
         },
         {
             id: 'full',
             number: 'ALL',
-            title: `${subject} Full Pre-test Paper`,
-            desc: 'Complete exam in one paper',
-            badge: 'Complete paper',
+            title: `${subject} Full PDF`,
+            desc: 'Full scanned PDF for this subject',
+            badge: 'Full PDF',
             examType: 'Pretest',
-            partName: 'Complete Paper'
+            partName: 'Full PDF'
         }
     ];
 
@@ -7949,8 +8005,8 @@ function showPretestParts(grade, subject, pushHistory = true) {
         </div>
 
         <div class="page-title">
-            <h2>${subject} Pre-test Editions</h2>
-            <p>View any part directly on the website or open the Complete Paper</p>
+            <h2>${subject} Pre-test PDFs</h2>
+            <p>Choose a section or open the full subject file</p>
         </div>
 
         <div class="card-grid pretest-part-grid">
@@ -7963,7 +8019,7 @@ function showPretestParts(grade, subject, pushHistory = true) {
                         <p>${p.desc}</p>
                     </div>
                     <button type="button" class="btn-primary pretest-part-card__action" aria-label="Open ${p.title}" onclick="viewPretestDirect('${grade}', '${escapeQuotes(subject)}', '${p.examType}', '${escapeQuotes(p.partName)}')">
-                            Open exam <span aria-hidden="true">→</span>
+                            Open PDF <span aria-hidden="true">→</span>
                         </button>
                 </article>
             `).join('')}
