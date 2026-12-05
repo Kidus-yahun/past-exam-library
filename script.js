@@ -7907,11 +7907,8 @@ function showPretestParts(grade, subject, pushHistory = true) {
             id: 'part1',
             number: '01',
             title: `${subject} Pre-test 1`,
-            tag: 'Part 1 • Fast Mobile Loading',
-            desc: 'Optimized for quick downloads and low data (First half of exam)',
+            desc: 'First half of the exam',
             badge: 'Fast Load',
-            badgeBg: 'rgba(16, 185, 129, 0.15)',
-            badgeColor: '#34d399',
             examType: 'Pretest1',
             partName: 'Pre-test 1 (Part 1)'
         },
@@ -7919,23 +7916,17 @@ function showPretestParts(grade, subject, pushHistory = true) {
             id: 'part2',
             number: '02',
             title: `${subject} Pre-test 2`,
-            tag: 'Part 2 • Fast Mobile Loading',
-            desc: 'Optimized for quick downloads and low data (Second half + answers)',
+            desc: 'Second half + answers',
             badge: 'Fast Load',
-            badgeBg: 'rgba(16, 185, 129, 0.15)',
-            badgeColor: '#34d399',
             examType: 'Pretest2',
             partName: 'Pre-test 2 (Part 2)'
         },
         {
             id: 'full',
             number: 'ALL',
-            title: `${subject} Pre-test (Complete Paper)`,
-            tag: 'Full Document • Complete Last Year Exam',
-            desc: 'Complete examination paper containing all sections in one document',
-            badge: 'Full Paper',
-            badgeBg: 'rgba(129, 140, 248, 0.15)',
-            badgeColor: '#818cf8',
+            title: `${subject} Full Pre-test Paper`,
+            desc: 'Complete exam in one paper',
+            badge: 'Complete paper',
             examType: 'Pretest',
             partName: 'Complete Paper'
         }
@@ -7962,29 +7953,19 @@ function showPretestParts(grade, subject, pushHistory = true) {
             <p>View any part directly on the website or open the Complete Paper</p>
         </div>
 
-        <div class="card-grid">
+        <div class="card-grid pretest-part-grid">
             ${parts.map(p => `
-                <div class="card" onclick="openPretestPartExam('${grade}', '${escapeQuotes(subject)}', '${p.examType}', '${escapeQuotes(p.partName)}')">
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-                        <span style="font-weight: 800; font-size: 16px; color: #a5b4fc; background: rgba(99, 102, 241, 0.15); width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(99, 102, 241, 0.25);">
-                            ${p.number}
-                        </span>
-                        <span style="font-size: 11.5px; font-weight: 700; color: ${p.badgeColor}; background: ${p.badgeBg}; padding: 3px 8px; border-radius: 9999px;">
-                            ${p.badge}
-                        </span>
+                <article class="card pretest-part-card">
+                    <span class="pretest-part-card__number" aria-hidden="true">${p.number}</span>
+                    <div class="pretest-part-card__copy">
+                        <span class="pretest-part-card__badge">${p.badge}</span>
+                        <h3>${p.title}</h3>
+                        <p>${p.desc}</p>
                     </div>
-                    <div class="card-info">
-                        <h3 style="font-size: 16.5px; margin-bottom: 4px;">${p.title}</h3>
-                        <div style="font-size: 12.5px; color: #38bdf8; font-weight: 600; margin-bottom: 4px;">${p.tag}</div>
-                        <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.4;">${p.desc}</p>
-                    </div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
-                        <button type="button" class="btn-primary" style="width: auto; min-height: 36px; padding: 7px 14px; font-size: 12.5px;" onclick="event.stopPropagation(); viewPretestDirect('${grade}', '${escapeQuotes(subject)}', '${p.examType}', '${escapeQuotes(p.partName)}')">
-                            View PDF →
+                    <button type="button" class="btn-primary pretest-part-card__action" aria-label="Open ${p.title}" onclick="viewPretestDirect('${grade}', '${escapeQuotes(subject)}', '${p.examType}', '${escapeQuotes(p.partName)}')">
+                            Open exam <span aria-hidden="true">→</span>
                         </button>
-                        <span class="arrow" style="font-size: 12.5px;">Practice & Download →</span>
-                    </div>
-                </div>
+                </article>
             `).join('')}
         </div>
     `;
