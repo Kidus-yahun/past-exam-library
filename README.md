@@ -4,9 +4,9 @@
 ### *Ethiopia's Intelligent, Gamified & Offline-First Exam Prep Ecosystem (Grades 9–12)*
 
 <p align="center">
-  <a href="https://catholic-past-exam-library.vercel.app"><img src="https://img.shields.io/badge/Live_App-catholic--past--exam--library.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" /></a>
-  <a href="https://catholic-past-exam-library.vercel.app"><img src="https://img.shields.io/badge/Active_Students-2.3K%2B_Learners-38bdf8?style=for-the-badge&logo=googleclassroom&logoColor=white" alt="Active Learners" /></a>
-  <a href="https://catholic-past-exam-library.vercel.app"><img src="https://img.shields.io/badge/Pageviews-6.0K%2B_Sessions-a78bfa?style=for-the-badge&logo=activitypub&logoColor=white" alt="Pageviews" /></a>
+  <a href="https://catholic-past-exam-library.past-exam-library.workers.dev/"><img src="https://img.shields.io/badge/Live_App-catholic--past--exam--library.workers.dev-F6821F?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Live Demo" /></a>
+  <a href="https://catholic-past-exam-library.past-exam-library.workers.dev/"><img src="https://img.shields.io/badge/Active_Students-2.3K%2B_Learners-38bdf8?style=for-the-badge&logo=googleclassroom&logoColor=white" alt="Active Learners" /></a>
+  <a href="https://catholic-past-exam-library.past-exam-library.workers.dev/"><img src="https://img.shields.io/badge/Pageviews-6.0K%2B_Sessions-a78bfa?style=for-the-badge&logo=activitypub&logoColor=white" alt="Pageviews" /></a>
   <a href="https://t.me/BGMCS1236"><img src="https://img.shields.io/badge/Telegram_Community-%40BGMCS1236-24A1DE?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Community" /></a>
 </p>
 
@@ -173,7 +173,7 @@ Visit [http://localhost:3000](http://localhost:3000) in your browser.
 Join the official Telegram community for newly uploaded model exams, national exam answer keys, and study group discussions:
 
 👉 **Telegram Channel**: [@BGMCS1236](https://t.me/BGMCS1236)  
-👉 **Live Web Platform**: [catholic-past-exam-library.vercel.app](https://catholic-past-exam-library.vercel.app)
+👉 **Live Web Platform**: [catholic-past-exam-library.past-exam-library.workers.dev](https://catholic-past-exam-library.past-exam-library.workers.dev/)
 
 ---
 
