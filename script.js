@@ -6819,7 +6819,6 @@ function showLibraryHome(pushHistory = true) {
     `;
 
     app.innerHTML = `
-        <div class="library-home-view">
         <section class="hero-showcase-split">
             <div class="hero-left-col">
                 <p class="label">Catholic Secondary School · Student-Run Archive</p>
@@ -6830,9 +6829,6 @@ function showLibraryHome(pushHistory = true) {
                 <p class="description">
                     Browse past papers by grade, semester and subject, and get straight to studying.
                 </p>
-                <button type="button" class="home-hero-cta" onclick="document.getElementById('library-content-container')?.scrollIntoView({ behavior: 'smooth' })">
-                    Browse past papers
-                </button>
                 ${streakBadgeHtml}
             </div>
 
@@ -7037,7 +7033,6 @@ function showLibraryHome(pushHistory = true) {
                     </div>
                 `).join('')}
             </div>
-        </div>
         </div>
     `;
 
