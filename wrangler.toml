@@ -1,0 +1,9 @@
+name = "catholic-past-exam-library"
+main = "worker.js"
+compatibility_date = "2026-09-21"
+compatibility_flags = ["nodejs_compat"]
+
+[[assets]]
+prefix = "/"
+directory = "dist-cf"
+binding = "ASSETS"

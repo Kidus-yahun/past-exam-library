@@ -1,0 +1,46 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - 'script.js'
+      - 'sw.js'
+      - 'exams/**'
+      - 'fonts/**'
+      - 'icons/**'
+      - 'favicon.ico'
+      - 'manifest.json'
+      - 'sitemap.xml'
+      - 'robots.txt'
+      - 'wrangler.toml'
+      - 'worker.js'
+      - '.github/workflows/deploy-cloudflare.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Cloudflare Workers
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Prepare static assets
+        run: |
+          mkdir -p dist-cf
+          cp index.html style.css script.js sw.js favicon.ico manifest.json sitemap.xml robots.txt dist-cf/
+          cp -r exams fonts icons dist-cf/
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
