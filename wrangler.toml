@@ -3,7 +3,6 @@ main = "worker.js"
 compatibility_date = "2026-09-21"
 compatibility_flags = ["nodejs_compat"]
 
-[[assets]]
-prefix = "/"
+[assets]
 directory = "dist-cf"
 binding = "ASSETS"
