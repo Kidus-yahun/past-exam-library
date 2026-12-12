@@ -97,6 +97,28 @@ Flip seamlessly through 5 high-yield revision modules without endless vertical s
 
 ---
 
+## 📂 Exam Archive at a Glance
+
+The catalog is organized by **grade → semester → exam type → subject** and currently holds **169 papers** for Grades 9–12:
+
+| Exam type | Papers |
+| :--- | ---: |
+| First midterm (`Mid1`) | 59 |
+| Second midterm (`Mid2`) | 49 |
+| Final | 40 |
+| Pre-test (`Pretest`, `Pretest1`, `Pretest2`) | 15 |
+| Model exam | 6 |
+
+The same public catalog is served as JSON by the live site:
+
+```bash
+curl "https://catholic-past-exam-library.past-exam-library.workers.dev/api/exams?examType=Mid2"
+```
+
+Filter with `grade`, `semester`, `examType`, `subject`, or `search`. Each response includes a `count` plus paper titles, subjects, years and PDF paths.
+
+---
+
 ## 🛠️ Technology Stack
 
 <div align="center">
@@ -106,14 +128,14 @@ Flip seamlessly through 5 high-yield revision modules without endless vertical s
 | **Frontend UI** | Modern Vanilla JavaScript (ES6+), Glassmorphic CSS3, Responsive Flex/Grid |
 | **PWA & Offline** | Service Worker API (Cache-First Strategies), LocalStorage, Web App Manifest |
 | **Backend & APIs** | Node.js, Express.js REST Endpoints |
-| **Hosting & Cloud** | Vercel Serverless Hosting, Vercel Web Analytics |
-| **Database** | JSON File Persistence / LocalStorage / Supabase integration ready |
+| **Hosting & Cloud** | Cloudflare Workers (static assets + Worker API), Cloudflare edge caching |
+| **Database** | JSON catalog (`data/db.json`) / LocalStorage / Supabase integration ready |
 | **AI Engine** | Local Ethiopian Curriculum Heuristic Engine + Google Gemini API |
 
 <br>
 
 <p align="center">
-  <img src="https://skillicons.dev/icons?i=js,nodejs,express,html,css,vercel,git,github&theme=dark" alt="Tech Stack Icons" />
+  <img src="https://skillicons.dev/icons?i=js,nodejs,express,html,css,cloudflare,git,github&theme=dark" alt="Tech Stack Icons" />
 </p>
 
 </div>
@@ -144,13 +166,25 @@ npm run dev
 
 Visit [http://localhost:3000](http://localhost:3000) in your browser.
 
+### Deploying to Cloudflare Workers
+
+Production runs as a Cloudflare Worker (`src/worker.js`) serving both the static app and the public API from the edge:
+
+```bash
+npm install
+node scripts/build_cf.js
+npx wrangler deploy --prebuilt
+```
+
+`build_cf.js` copies the app and `exams/` PDFs into `dist-cf/`, bundles the catalog and Worker code into `dist-cf-worker/`, and prepares the prebuilt tree in `.cloudflare/output/v1/`. Keep secrets such as `ADMIN_PASSWORD`, `JWT_SECRET`, `GEMINI_API_KEY` and mail-provider keys in Cloudflare Worker secrets, never in this repository.
+
 ---
 
 ## 🔐 Access & Security Roles
 
 - **Student Access**: Free open registration directly on the platform or 1-click Google Sign-In.
 - **Guest Access**: Instant 1-click access to all public past exams, unit study desk, and offline AI coach without logging in.
-- **Administrator Access**: Protected via server environment variable (`ADMIN_PASSWORD`). Set `ADMIN_PASSWORD` in your Vercel project environment settings to access the management portal.
+- **Administrator Access**: Protected via server environment variable (`ADMIN_PASSWORD`). Set `ADMIN_PASSWORD` as a Cloudflare Worker secret (or in your local `.env`) to access the management portal.
 
 ---
 
