@@ -1278,12 +1278,6 @@ async function downloadExamPaper(fileUrl, suggestedFileName = 'exam_paper.pdf', 
         return;
     }
 
-    // Gated Download: If not signed in, prompt student sign-in / registration
-    if (!state.user) {
-        promptDownloadAuth(fileUrl, suggestedFileName, activityData);
-        return;
-    }
-
     const dlData = activityData || {
         filePath: fileUrl,
         examTitle: (suggestedFileName || '').replace(/\.pdf$/i, '') || 'Exam Paper',
