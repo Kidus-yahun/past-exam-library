@@ -28,9 +28,25 @@
 
 ---
 
+## 📑 Table of Contents
+
+- [Live Web Analytics & Impact](#-live-web-analytics--impact)
+- [Key Platform Features](#-key-platform-features)
+- [Exam Archive at a Glance](#-exam-archive-at-a-glance)
+- [Technology Stack](#️-technology-stack)
+- [Quick Start (Local Development)](#-quick-start-local-development)
+- [Access & Security Roles](#-access--security-roles)
+- [Key API Endpoints](#-key-api-endpoints)
+- [Contributing](#-contributing)
+- [Community & Telegram Channel](#-community--telegram-channel)
+- [Author & Acknowledgements](#-author--acknowledgements)
+
+---
+
 ## 📊 Live Web Analytics & Impact
 
-> Verified real-time telemetry from **Vercel Web Analytics** demonstrating national reach and high daily student engagement across Ethiopia.
+> Verified real-time telemetry from web analytics demonstrating national reach and high daily student engagement across Ethiopia.
+
 
 <div align="center">
   <img src="assets/vercel-analytics.png" alt="Vercel Web Analytics Dashboard" width="100%" style="border-radius: 12px; border: 1px solid #27272a; box-shadow: 0 8px 30px rgba(0,0,0,0.5);" />
@@ -202,6 +218,21 @@ npx wrangler deploy --prebuilt
 
 ---
 
+## 🤝 Contributing
+
+Contributions from students, teachers, and developers are welcome - whether it's a new past paper, a study note, a bug fix, or a UI improvement.
+
+1. **Fork** the repository and create a branch: `git checkout -b feat/my-improvement`
+2. **Make your change** and test it locally (`npm start`)
+3. **Commit** with a clear message and **open a Pull Request**
+
+Ways to contribute without code:
+- 📄 Submit missing exam papers or answer keys via the [Telegram community](https://t.me/BGMCS1236)
+- 💬 Share study tips and unit notes directly on the platform (+20 XP)
+- 🐛 Report bugs or suggest features in the [Issues](https://github.com/Kidus-yahun/past-exam-library/issues) tab
+
+---
+
 ## 👥 Community & Telegram Channel
 
 Join the official Telegram community for newly uploaded model exams, national exam answer keys, and study group discussions:
@@ -215,4 +246,4 @@ Join the official Telegram community for newly uploaded model exams, national ex
 
 Created with ❤️ by **[Kidus Yahunsew](https://github.com/Kidus-yahun)** for Ethiopian high school students.
 
-Released under the [ISC License](LICENSE).
+Released under the ISC License.
