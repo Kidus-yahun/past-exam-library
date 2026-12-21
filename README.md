@@ -246,4 +246,4 @@ Join the official Telegram community for newly uploaded model exams, national ex
 
 Created with ❤️ by **[Kidus Yahunsew](https://github.com/Kidus-yahun)** for Ethiopian high school students.
 
-Released under the ISC License.
+Released under the [ISC License](LICENSE).
